@@ -1,0 +1,42 @@
+# Altium project history and board files
+[Hh]istory/
+__Previews/
+Project Logs*/
+Project Outputs*/
+*.[Pp]cb[Dd]oc
+*.[Ss]ch[Dd]oc
+*.[Pp]cb[Ll]ib
+*.[Ss]ch[Ll]ib
+*.[Pp]rj[Pp]cb
+*.PrjPcbStructure
+*.PrjScrStructure
+*.PcbDoc.*
+*.SchDoc.*
+*.PrjScr.*
+*.bak
+
+# Assembly outputs and private working data
+*.[Aa]ssembly.[Jj][Ss][Oo][Nn]
+*_[Aa]ssembly.[Hh][Tt][Mm][Ll]
+*_[Pp]rogress.[Tt][Xx][Tt]
+local/
+exports/
+*.zip
+
+# Local settings and credentials
+.env
+.env.*
+*.pem
+*.pfx
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local dependencies, caches and editor files
+node_modules/
+__pycache__/
+.cache/
+coverage/
+*.log
+*.tmp
