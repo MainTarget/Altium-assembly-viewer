@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>PCB Assembly Viewer SVG</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="title">PCB Assembly Viewer <span class="version">v1.1.9 SVG</span></div>
+      <input id="search" class="search" placeholder="Search Ref / Value / Footprint" />
+
+      <div class="stats" id="stats"></div>
+      <div class="master-banner">MASTER: нажми компонент на плате или строку BOM, чтобы включить/выключить его для монтажного Viewer.</div>
+
+      <div class="component-table">
+        <div class="table-head">
+          <span class="check-col" title="Набран">Наб.</span><span class="check-col" title="Установлен">Уст.</span><span>Refs</span><span>Value</span><span>Footprint</span><span>Qty</span>
+        </div>
+        <div id="componentList" class="component-list"></div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="toolbar">
+        <div class="project-block">
+          <strong id="projectName">Project</strong>
+          <span id="rev">Rev</span>
+        </div>
+        <div class="buttons">
+          <button data-layer="Top" class="active">TOP</button>
+          <button data-layer="Bottom">BOT</button>
+          <button data-layer="Both">BOTH</button>
+          <button id="fitBtn">FIT</button>
+          <button id="saveProgressBtn" title="Сохранить прогресс в TXT">SAVE</button>
+          <button id="loadProgressBtn" title="Загрузить прогресс из TXT">LOAD</button>
+          <button id="settingsBtn" class="settings-btn" type="button" title="Настройки" aria-label="Настройки">⚙</button>
+          <input id="progressFile" type="file" accept=".txt,text/plain,application/json" hidden>
+        </div>
+      </header>
+
+      <section class="canvas-wrap" id="canvasWrap">
+        <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg">
+          <g id="viewport">
+            <g id="boardLayer"></g>
+            <g id="componentsLayer"></g>
+          </g>
+        </svg>
+      </section>
+    </main>
+  </div>
+
+
+
+  <div id="settingsModal" class="settings-modal" hidden>
+    <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-header">
+        <strong id="settingsTitle">Настройки</strong>
+        <button id="settingsCloseBtn" class="settings-close" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <div class="settings-section settings-dev-section">
+        <div class="settings-section-title">Master</div>
+        <div class="settings-actions">
+          <button id="masterBtn" class="settings-action" type="button">MASTER</button>
+          <button id="importJsonBtn" class="settings-action" type="button">IMPORT JSON</button>
+          <button id="exportHtmlBtn" class="settings-action" type="button">EXPORT HTML</button>
+        </div>
+        <input id="jsonFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="settings-divider"></div>
+      <label class="settings-option">
+        <input id="showHiddenToggle" type="checkbox" />
+        <span>Отображать скрытые</span>
+      </label>
+      <div class="settings-note">
+        На плате скрытые элементы всегда остаются видимыми серым цветом.
+        Эта настройка управляет только их отображением в таблице.
+      </div>
+    </div>
+  </div>
+
+  <div id="mobilePcbInfo" class="mobile-pcb-info" aria-live="polite">
+    <div class="mobile-pcb-info-value-row">
+      <span class="mobile-pcb-info-label">Value</span>
+      <strong id="mobilePcbInfoValue" class="mobile-pcb-info-value"></strong>
+    </div>
+    <div class="mobile-pcb-progress">
+      <label class="mobile-pcb-check">
+        <input id="mobilePickedCheck" type="checkbox" />
+        <span>Набран</span>
+      </label>
+      <label class="mobile-pcb-check">
+        <input id="mobilePlacedCheck" type="checkbox" />
+        <span>Установлен</span>
+      </label>
+    </div>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Mobile view">
+    <button type="button" data-mobile-view="bom" class="active">BOM</button>
+    <button type="button" data-mobile-view="pcb">PCB</button>
+  </nav>
+
+  <script src="export_sources.js"></script>
+  <script src="data.js"></script>
+  <script src="footprints.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
