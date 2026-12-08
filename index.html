@@ -1,20 +1,991 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>PCB Assembly Viewer SVG</title>
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>PCB_test</title>
+<style>:root { --orientation-dot-color: #ffb629; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: Arial, sans-serif; color: #222; background: #fff; }
+.app { height: 100dvh; display: grid; grid-template-columns: minmax(520px, 50vw) minmax(520px, 1fr); }
+.sidebar { border-right: 1px solid #d8d8d8; padding: 8px 10px 10px; overflow: hidden; display: flex; flex-direction: column; background: #fff; min-width: 0; }
+.title { font-size: 17px; line-height: 22px; font-weight: 700; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.version { font-size: 12px; color: #777; font-weight: 400; }
+.search { width: 100%; height: 28px; border: 1px solid #cfcfcf; padding: 0 10px; outline: none; margin-bottom: 8px; }
+.search:focus { border-color: #777; }
+.stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 12px; color: #555; margin-bottom: 8px; }
+.stat { border: 1px solid #e0e0e0; padding: 5px 6px; background: #fff; }
+.stat strong { display: block; color: #222; font-size: 14px; margin-top: 2px; }
+.table-head, .row { display: grid; grid-template-columns: 28px 28px minmax(130px, .9fr) minmax(260px, 1.85fr) minmax(130px, .85fr) 38px; gap: 0; align-items: stretch; width: 100%; min-width: 0; }
+.table-head { font-size: 12px; color: #333; padding: 0; border-top: 1px solid #cfcfcf; border-bottom: 1px solid #bdbdbd; background: #f3f3f3; font-weight: 600; position: sticky; top: 0; z-index: 2; }
+.component-table { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; border: 1px solid #d4d4d4; scrollbar-gutter: stable; background: #fff; }
+.component-list { min-height: 0; overflow: visible; border: none; }
+.row { min-height: 42px; padding: 0; border-bottom: 1px solid #d4d4d4; font-size: 12px; cursor: pointer; background: #fff; }
+.row .refs { font-weight: 700; white-space: normal; line-height: 1.25; font-size: 12px; }
+.row span, .table-head span { min-width: 0; overflow-wrap: anywhere; word-break: normal; padding: 6px 6px; border-right: 1px solid #d4d4d4; display: flex; align-items: center; }
+.table-head span { justify-content: center; text-align: center; padding: 6px 4px; }
+.row span:last-child, .table-head span:last-child { border-right: none; justify-content: center; text-align: center; }
+.row .value { line-height: 1.3; white-space: normal; }
+.row .footprint { color: #222; line-height: 1.25; }
+.row:hover, .row.selected { background: #f2f7ff; }
+.row.active { outline: 1px solid #008cff; outline-offset: -1px; }
+.row input { margin: auto; width: 14px; height: 14px; }
+.row span:nth-child(1), .row span:nth-child(2) { justify-content: center; }
+.row:nth-child(even) { background: #fafafa; }
+.workspace { display: grid; grid-template-rows: 44px minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
+.toolbar { border-bottom: 1px solid #d8d8d8; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 10px; background: #fff; min-width: 0; }
+.project-block { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+#projectName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rev { color: #666; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+.buttons { display: flex; gap: 4px; flex: 0 0 auto; align-items: center; }
+button { height: 30px; border: 1px solid #bdbdbd; background: #fff; padding: 0 8px; cursor: pointer; white-space: nowrap; }
+button:hover { background: #f5f5f5; }
+button.active { border-color: #222; font-weight: 700; }
+.canvas-wrap { overflow: hidden; position: relative; background: #fff; min-height: 0; }
+#boardSvg { width: 100%; height: 100%; display: block; background: #fff; cursor: grab; shape-rendering: geometricPrecision; }
+#boardSvg.dragging { cursor: grabbing; }
+.board-outline { fill: none; stroke: #2ca25f; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pad { fill: #8d8d8d; stroke: #5f5f5f; stroke-width: 0.08; }
+.pad-hole { fill: #ffffff; stroke: #404040; stroke-width: 0.05; }
+.tht-marker { fill: none; stroke: #00a6c8; stroke-width: 0.07; pointer-events: none; }
+.body { fill: none; stroke: #d6b43a; stroke-width: 0.14; vector-effect: non-scaling-stroke; }
+.graphic { fill: none; stroke: #d6b43a; stroke-width: 0.12; vector-effect: non-scaling-stroke; }
+.silk { fill: none; stroke: #ffe600; stroke-width: 1.35; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.ref-text { fill: #666; font-size: 1.35px; text-anchor: middle; dominant-baseline: middle; user-select: none; pointer-events: none; }
+.ref-text.hover { fill: #008cff; font-weight: 700; }
+.ref-text.selected { fill: #ff3b30; font-weight: 700; }
+.hitbox { fill: transparent; stroke: none; pointer-events: all; }
+.component { cursor: pointer; }
+.component.hover .body, .component.hover .graphic, .component.hover .silk { stroke: #008cff; stroke-width: 0.28; }
+.component.hover .pad { stroke: #008cff; stroke-width: 0.16; fill: #e5f2ff; }
+.component.selected .body, .component.selected .graphic, .component.selected .silk { stroke: #ff3b30; stroke-width: 0.8; }
+.component.selected .pad { stroke: #ff3b30; stroke-width: 0.16; }
+.layer-title { fill: #777; font-size: 1.8px; user-select: none; }
+
+.table-head .check-col { font-size: 11px; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; }
+.row > input { align-self: center; justify-self: center; }
+.row .qty { justify-content: center; text-align: center; }
+
+@media (max-width: 1200px) {
+  .app { grid-template-columns: 52vw 48vw; }
+  .table-head, .row { grid-template-columns: 28px 28px minmax(76px, .8fr) minmax(160px, 2fr) minmax(84px, .9fr) 34px; }
+  .row span, .table-head span { padding-left: 5px; padding-right: 5px; }
+}
+
+.board-silk { fill: none; stroke: #ffe600; stroke-width: 1.35; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+.silk-text, .board-silk-text { fill:#ffe600; stroke:none; font-family:Arial, sans-serif; pointer-events:none; }
+.silk-fill, .board-silk-fill { fill:#ffe600; stroke:#ffe600; stroke-width:0.25; vector-effect:non-scaling-stroke; pointer-events:none; }
+
+
+/* v0.9.2 layout polish */
+.table-head { height: 38px; }
+.component-table { scrollbar-gutter: stable; }
+.row .refs { text-align: center; justify-content: center; }
+.row .value, .row .footprint { font-size: 13px; }
+@media (max-width: 1450px) {
+  .app { grid-template-columns: minmax(500px, 50vw) minmax(500px, 1fr); }
+  .table-head, .row { grid-template-columns: 28px 28px minmax(120px, .85fr) minmax(230px, 1.7fr) minmax(110px, .8fr) 34px; }
+  button { padding: 0 7px; font-size: 12px; }
+  #rev { max-width: 150px; }
+}
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 54vw 46vw; }
+  .buttons { gap: 3px; }
+  button { padding: 0 6px; font-size: 11px; }
+  #rev { display: none; }
+}
+
+
+/* v0.9.3 stable header/layout fixes */
+.app { height: 100vh; grid-template-columns: minmax(560px, 50vw) minmax(560px, 1fr); }
+.sidebar { padding-top: 14px; }
+.title { min-height: 24px; line-height: 24px; margin-bottom: 6px; }
+.workspace { grid-template-rows: 58px minmax(0, 1fr); }
+.toolbar { height: 58px; padding: 6px 10px; align-items: center; overflow: hidden; }
+.project-block { flex: 1 1 280px; max-width: calc(100% - 520px); min-width: 190px; }
+#projectName { font-size: 15px; }
+#rev { max-width: 190px; font-size: 12px; }
+.buttons { flex: 0 0 auto; justify-content: flex-end; overflow: hidden; }
+button { height: 32px; min-width: 44px; }
+@media (max-width: 1450px) {
+  .project-block { max-width: calc(100% - 455px); }
+  #rev { max-width: 120px; }
+  button { padding: 0 6px; font-size: 12px; }
+}
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 54vw 46vw; }
+  .workspace { grid-template-rows: 62px minmax(0, 1fr); }
+  .toolbar { height: 62px; }
+  .buttons { flex-wrap: wrap; row-gap: 3px; }
+}
+
+/* v1.0.3 — реальные designator'ы бирюзового цвета без обводки */
+.silk-designator {
+  fill: #4CB7C5;
+  stroke: none;
+  paint-order: normal;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  dominant-baseline: alphabetic;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* v1.0.5 — absolute readable designators + pin-1 marker */
+.component-designator.selected { fill: #ff3b30; }
+
+
+/* v1.0.9 — normalize real small full-circle footprint markers.
+   The geometry remains library-derived; only hollow Arc-vs-filled Region
+   visual inconsistency is normalized. */
+.silk-library-dot {
+  /* Dedicated pin-1 / polarity orientation color. */
+  fill: var(--orientation-dot-color);
+  stroke: var(--orientation-dot-color);
+  stroke-width: 0;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.component.hover .silk-library-dot {
+  fill: var(--orientation-dot-color);
+  stroke: var(--orientation-dot-color);
+}
+.component.selected .silk-library-dot {
+  fill: var(--orientation-dot-color);
+  stroke: var(--orientation-dot-color);
+}
+
+/* v1.0.14 — header and rows share the same scroll viewport. */
+.component-table > .table-head { border-top: none; }
+.component-table > .component-list > .row:last-child { border-bottom: none; }
+
+/* v1.0.15 — real orientation/polarity dots use a dedicated orange cue. */
+
+
+/* v1.0.16 — phone/tablet layout and touch ergonomics */
+.mobile-nav { display: none; }
+
+#boardSvg {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 820px) {
+  html, body {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .app {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: calc(100vh - 58px);
+    height: calc(100dvh - 58px - env(safe-area-inset-bottom, 0px));
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .sidebar,
+  .workspace {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  /* BOM is the safe default before JS initializes. */
+  .sidebar {
+    display: flex;
+    border-right: 0;
+    padding: max(8px, env(safe-area-inset-top, 0px)) 8px 8px;
+  }
+
+  .workspace {
+    display: none;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  body.mobile-view-pcb .sidebar { display: none; }
+  body.mobile-view-pcb .workspace { display: grid; }
+  body.mobile-view-bom .sidebar { display: flex; }
+  body.mobile-view-bom .workspace { display: none; }
+
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #cfcfcf;
+    background: rgba(255,255,255,.97);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .mobile-nav button {
+    height: 44px;
+    min-width: 0;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .mobile-nav button.active {
+    border-color: #008cff;
+    background: #f2f7ff;
+    color: #006fc9;
+  }
+
+  .title {
+    font-size: 16px;
+    min-height: 22px;
+    line-height: 22px;
+    margin-bottom: 7px;
+  }
+
+  .version { font-size: 11px; }
+
+  .search {
+    height: 42px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    font-size: 16px; /* prevents iOS input auto-zoom */
+  }
+
+  .stats {
+    gap: 5px;
+    margin-bottom: 7px;
+    font-size: 11px;
+  }
+
+  .stat {
+    padding: 5px;
+    min-width: 0;
+  }
+
+  .stat strong {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .component-table {
+    scrollbar-gutter: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 4px;
+  }
+
+  /* Phone rows become readable cards instead of squeezing six desktop columns. */
+  .table-head { display: none; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 42px 42px minmax(0, 1fr) 42px;
+    grid-template-areas:
+      "picked placed refs qty"
+      "value value value value"
+      "footprint footprint footprint footprint";
+    min-height: 0;
+    padding: 0;
+    cursor: default;
+  }
+
+  .row > .picked { grid-area: picked; }
+  .row > .placed { grid-area: placed; }
+  .row > .refs { grid-area: refs; }
+  .row > .value { grid-area: value; }
+  .row > .footprint { grid-area: footprint; }
+  .row > .qty { grid-area: qty; }
+
+  .row > input {
+    width: 22px;
+    height: 22px;
+    margin: 10px auto;
+  }
+
+  .row span {
+    min-width: 0;
+    border-right: 0;
+    border-bottom: 1px solid #ededed;
+    padding: 9px 8px;
+    align-items: flex-start;
+  }
+
+  .row .refs {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.3;
+    border-left: 1px solid #ededed;
+  }
+
+  .row .qty {
+    justify-content: center;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    border-left: 1px solid #ededed;
+  }
+
+  .row .value,
+  .row .footprint {
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .row .value::before,
+  .row .footprint::before {
+    flex: 0 0 auto;
+    margin-right: 6px;
+    color: #777;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .row .value::before { content: "Value:"; }
+  .row .footprint::before { content: "FP:"; }
+
+  .row .footprint { border-bottom: 0; }
+
+  .toolbar {
+    height: auto;
+    min-height: 96px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) 8px 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 7px;
+    overflow: visible;
+  }
+
+  .project-block {
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+    gap: 6px;
+  }
+
+  #projectName {
+    font-size: 14px;
+    flex: 1 1 auto;
+  }
+
+  #rev {
+    display: block;
+    flex: 0 1 auto;
+    max-width: 42%;
+    font-size: 11px;
+  }
+
+  .buttons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .buttons button {
+    min-width: 0;
+    height: 42px;
+    padding: 0 4px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  /* Developer-only actions may exist in index.html. Keep them usable on a phone. */
+  #exportHtmlBtn,
+  #importJsonBtn {
+    grid-column: span 2;
+  }
+
+  .canvas-wrap {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #boardSvg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .sidebar { padding-left: 6px; padding-right: 6px; }
+  .stats { gap: 4px; }
+  .stat { font-size: 10px; }
+  .stat strong { font-size: 13px; }
+  .row .value,
+  .row .footprint,
+  .row .refs { font-size: 12px; }
+}
+
+@media (max-width: 820px) and (orientation: landscape) {
+  .toolbar {
+    min-height: 62px;
+    grid-template-columns: minmax(150px, .8fr) minmax(280px, 1.2fr);
+    grid-template-rows: 1fr;
+    align-items: center;
+  }
+  .project-block { align-self: center; }
+}
+
+
+/* v1.1.0+ — master export editor */
+.component.assembly-disabled,
+.component-designator.assembly-disabled {
+  opacity: .42;
+}
+.component.assembly-disabled { cursor: default; }
+
+.row.assembly-disabled {
+  cursor: default;
+  color: #888;
+  background: #f2f2f2 !important;
+}
+.row .refs.refs-tokens {
+  /* Normal BOM view must behave like the original text cell.
+     Individual Ref controls are only used in MASTER mode. */
+  display: block;
+  text-align: center;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.ref-token {
+  display: inline;
+  white-space: nowrap;
+}
+.ref-separator {
+  display: inline;
+  color: inherit;
+}
+.ref-token.is-disabled {
+  color: #8b8b8b;
+  text-decoration: line-through;
+}
+.ref-token.is-disabled::after {
+  content: "OFF";
+  display: inline-flex;
+  margin-left: 3px;
+  padding: 0 3px;
+  border: 1px solid #aaa;
+  border-radius: 3px;
+  color: #777;
+  font-size: 8px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.master-ref-toggle {
+  height: auto;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.master-ref-toggle:hover {
+  border-color: #999;
+  background: #fff;
+}
+.master-ref-toggle.is-disabled {
+  color: #8b8b8b;
+  text-decoration: line-through;
+  border-color: #c4c4c4;
+  background: #f3f3f3;
+}
+.master-ref-toggle.is-disabled::after {
+  content: "OFF";
+  display: inline-flex;
+  margin-left: 3px;
+  padding: 0 3px;
+  border: 1px solid #aaa;
+  border-radius: 3px;
+  color: #777;
+  font-size: 8px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.row.assembly-disabled input {
+  cursor: not-allowed;
+}
+body.master-mode #masterBtn {
+  border-color: #c0392b;
+  background: #fff1ef;
+  color: #a72e23;
+  font-weight: 700;
+}
+body.master-mode .row {
+  cursor: crosshair;
+}
+body.master-mode .row.assembly-disabled {
+  outline: 1px dashed #c0392b;
+  outline-offset: -1px;
+}
+body.master-mode .component {
+  cursor: crosshair;
+}
+body.master-mode .component.assembly-disabled {
+  opacity: .28;
+}
+.master-banner {
+  display: none;
+  padding: 6px 8px;
+  margin-bottom: 7px;
+  border: 1px solid #e3a49c;
+  background: #fff5f3;
+  color: #7d2d24;
+  font-size: 12px;
+  line-height: 1.3;
+}
+body.master-mode .master-banner { display: block; }
+
+@media (max-width: 820px) {
+  .buttons {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #exportHtmlBtn,
+  #importJsonBtn,
+  #masterBtn {
+    grid-column: span 1;
+  }
+}
+
+/* v1.1.2 — portable progress + stable MASTER grouping + mobile value card */
+.row.partially-disabled {
+  background-image: linear-gradient(90deg, rgba(150,150,150,.07), rgba(150,150,150,0));
+}
+body.master-mode .row {
+  cursor: default;
+}
+body.master-mode .row .refs {
+  cursor: default;
+}
+
+.mobile-pcb-info {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  #saveProgressBtn,
+  #loadProgressBtn {
+    grid-column: span 1;
+  }
+
+  .mobile-pcb-info {
+    position: fixed;
+    z-index: 1001;
+    left: 10px;
+    right: 10px;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    min-height: 38px;
+    padding: 6px 9px;
+    border: 1px solid rgba(0,0,0,.18);
+    border-radius: 8px;
+    background: rgba(255,255,255,.92);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    box-shadow: 0 2px 10px rgba(0,0,0,.10);
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  body.mobile-view-pcb .mobile-pcb-info.has-selection {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-pcb-info-label {
+    flex: 0 0 auto;
+    color: #777;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+
+  .mobile-pcb-info-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #222;
+    font-size: 13px;
+  }
+
+  .row .refs.refs-tokens {
+    text-align: left;
+  }
+
+  .master-ref-toggle {
+    min-height: 28px;
+    padding: 4px 6px;
+  }
+}
+
+
+/* v1.1.4 — keep comma with its Ref and preserve original BOM text flow */
+.ref-token-with-comma {
+  display: inline;
+  white-space: nowrap;
+}
+body.master-mode .row .refs.refs-tokens {
+  line-height: 1.45;
+}
+
+/* v1.1.5 — Value-only mobile card; BOM/PCB startup restored. */
+
+
+/* v1.1.6 — hidden assembly components always stay visible on PCB, but gray. */
+.component.assembly-disabled {
+  opacity: .78;
+  cursor: default;
+}
+.component.assembly-disabled .body,
+.component.assembly-disabled .graphic,
+.component.assembly-disabled .silk {
+  stroke: #9a9a9a !important;
+}
+.component.assembly-disabled .pad {
+  fill: #b7b7b7 !important;
+  stroke: #7d7d7d !important;
+}
+.component.assembly-disabled .pad-hole {
+  fill: #f7f7f7 !important;
+  stroke: #8a8a8a !important;
+}
+.component.assembly-disabled .tht-marker {
+  stroke: #999 !important;
+}
+.component.assembly-disabled .silk-fill,
+.component.assembly-disabled .silk-library-dot {
+  fill: #9a9a9a !important;
+  stroke: #9a9a9a !important;
+}
+.component.assembly-disabled .silk-text {
+  fill: #8f8f8f !important;
+  stroke: none !important;
+}
+.component-designator.assembly-disabled {
+  fill: #888 !important;
+  stroke: none !important;
+  opacity: .9;
+}
+
+/* Hidden BOM rows are gray and remain non-interactive. */
+.row.assembly-disabled {
+  color: #888 !important;
+  background: #f2f2f2 !important;
+  cursor: default;
+}
+.row.assembly-disabled .value,
+.row.assembly-disabled .footprint,
+.row.assembly-disabled .refs,
+.row.assembly-disabled .qty {
+  color: #888 !important;
+}
+.row.assembly-disabled:hover,
+.row.assembly-disabled.selected {
+  background: #f2f2f2 !important;
+}
+.row.assembly-disabled input {
+  cursor: not-allowed;
+}
+
+/* MASTER is intentionally one component per row. */
+body.master-mode .row {
+  cursor: pointer;
+}
+body.master-mode .row.assembly-disabled {
+  outline: 1px dashed #aaa;
+  outline-offset: -1px;
+}
+body.master-mode .row.assembly-disabled:hover {
+  background: #e9e9e9 !important;
+}
+body.master-mode .component,
+body.master-mode .component.assembly-disabled {
+  cursor: crosshair;
+}
+
+/* Settings modal */
+.settings-modal[hidden] { display: none !important; }
+.settings-modal {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0,0,0,.28);
+}
+.settings-dialog {
+  width: min(420px, calc(100vw - 30px));
+  border: 1px solid #cfcfcf;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgba(0,0,0,.20);
+  overflow: hidden;
+}
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid #e1e1e1;
+}
+.settings-header strong { font-size: 15px; }
+.settings-close {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  font-size: 24px;
+  line-height: 32px;
+}
+.settings-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.settings-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.settings-note {
+  padding: 0 14px 16px;
+  color: #777;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (max-width: 820px) {
+  .settings-btn {
+    font-size: 0;
+  }
+  .settings-btn::after {
+    content: "⚙";
+    font-size: 18px;
+    line-height: 1;
+  }
+  .settings-dialog {
+    width: min(430px, calc(100vw - 20px));
+  }
+}
+
+/* v1.1.6 final: hidden parts remain clearly visible in MASTER too. */
+body.master-mode .component.assembly-disabled { opacity: .78; }
+
+
+/* v1.1.7 — compact toolbar, stable BOM grid, gear settings. */
+.component-table {
+  width: 100%;
+  min-width: 0;
+  --bom-grid: 28px 28px minmax(125px, .95fr) minmax(220px, 1.75fr) minmax(120px, .9fr) 42px;
+}
+.component-table > .table-head,
+.component-table > .component-list > .row {
+  grid-template-columns: var(--bom-grid) !important;
+  width: 100%;
+  min-width: 0;
+}
+.component-list { width: 100%; min-width: 0; }
+
+.toolbar {
+  overflow: hidden;
+}
+.project-block {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+.buttons {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  overflow: visible;
+  gap: 4px;
+}
+.settings-btn {
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+  font-family: "Segoe UI Symbol", Arial, sans-serif;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.settings-btn::after { content: none !important; }
+
+.settings-section { padding: 12px 14px; }
+.settings-section-title {
+  margin-bottom: 8px;
+  color: #666;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.settings-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.settings-actions button {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  font-size: 12px;
+}
+.settings-divider { height: 1px; background: #e5e5e5; }
+
+@media (max-width: 1450px) and (min-width: 821px) {
+  .component-table {
+    --bom-grid: 28px 28px minmax(105px, .9fr) minmax(185px, 1.7fr) minmax(100px, .85fr) 38px;
+  }
+  .buttons { gap: 3px; }
+  .buttons button { padding-left: 6px; padding-right: 6px; }
+  .settings-btn { padding: 0 !important; }
+}
+
+@media (max-width: 1180px) and (min-width: 821px) {
+  .toolbar { height: 58px; }
+  .buttons { flex-wrap: nowrap; }
+  .project-block { min-width: 110px; }
+  #rev { display: none; }
+}
+
+@media (max-width: 820px) {
+  .component-table { --bom-grid: none; }
+  .component-table > .table-head { display: none; }
+  .component-table > .component-list > .row {
+    grid-template-columns: 42px 42px minmax(0, 1fr) 42px !important;
+  }
+  .buttons {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .buttons button { min-width: 0; padding: 0 3px; }
+  .settings-btn { width: auto; min-width: 0; font-size: 19px !important; }
+  .settings-actions { grid-template-columns: 1fr; }
+  .settings-actions button { height: 42px; font-size: 13px; }
+}
+
+
+/* v1.1.9 — mobile PCB progress card */
+@media (max-width: 820px) {
+  .mobile-pcb-info {
+    min-height: 82px;
+    padding: 10px 11px 11px;
+    border-radius: 10px;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 3px 14px rgba(0,0,0,.12);
+    pointer-events: auto;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .mobile-pcb-info-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .mobile-pcb-info-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: normal;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .mobile-pcb-progress {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .mobile-pcb-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 5px 8px;
+    border: 1px solid #d3d3d3;
+    border-radius: 8px;
+    background: #fafafa;
+    color: #222;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-pcb-check input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+  .mobile-pcb-check:has(input:checked) {
+    border-color: #8bb8df;
+    background: #eef7ff;
+  }
+
+  .mobile-pcb-check:has(input:indeterminate) {
+    border-color: #c6b37a;
+    background: #fffbea;
+  }
+}
+</style>
 </head>
 <body>
+
   <div class="app">
     <aside class="sidebar">
-      <div class="title">PCB Assembly Viewer <span class="version">v1.1.9 SVG</span></div>
+      <div class="title">PCB Assembly Viewer <span class="version">v1.1.9 Production</span></div>
       <input id="search" class="search" placeholder="Search Ref / Value / Footprint" />
-
       <div class="stats" id="stats"></div>
-      <div class="master-banner">MASTER: нажми компонент на плате или строку BOM, чтобы включить/выключить его для монтажного Viewer.</div>
-
       <div class="component-table">
         <div class="table-head">
           <span class="check-col" title="Набран">Наб.</span><span class="check-col" title="Установлен">Уст.</span><span>Refs</span><span>Value</span><span>Footprint</span><span>Qty</span>
@@ -22,7 +993,6 @@
         <div id="componentList" class="component-list"></div>
       </div>
     </aside>
-
     <main class="workspace">
       <header class="toolbar">
         <div class="project-block">
@@ -40,7 +1010,6 @@
           <input id="progressFile" type="file" accept=".txt,text/plain,application/json" hidden>
         </div>
       </header>
-
       <section class="canvas-wrap" id="canvasWrap">
         <svg id="boardSvg" xmlns="http://www.w3.org/2000/svg">
           <g id="viewport">
@@ -52,24 +1021,12 @@
     </main>
   </div>
 
-
-
   <div id="settingsModal" class="settings-modal" hidden>
     <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="settings-header">
         <strong id="settingsTitle">Настройки</strong>
         <button id="settingsCloseBtn" class="settings-close" type="button" aria-label="Закрыть">×</button>
       </div>
-      <div class="settings-section settings-dev-section">
-        <div class="settings-section-title">Master</div>
-        <div class="settings-actions">
-          <button id="masterBtn" class="settings-action" type="button">MASTER</button>
-          <button id="importJsonBtn" class="settings-action" type="button">IMPORT JSON</button>
-          <button id="exportHtmlBtn" class="settings-action" type="button">EXPORT HTML</button>
-        </div>
-        <input id="jsonFile" type="file" accept=".json,application/json" hidden>
-      </div>
-      <div class="settings-divider"></div>
       <label class="settings-option">
         <input id="showHiddenToggle" type="checkbox" />
         <span>Отображать скрытые</span>
@@ -80,7 +1037,6 @@
       </div>
     </div>
   </div>
-
   <div id="mobilePcbInfo" class="mobile-pcb-info" aria-live="polite">
     <div class="mobile-pcb-info-value-row">
       <span class="mobile-pcb-info-label">Value</span>
@@ -97,16 +1053,1553 @@
       </label>
     </div>
   </div>
-
   <nav class="mobile-nav" aria-label="Mobile view">
     <button type="button" data-mobile-view="bom" class="active">BOM</button>
     <button type="button" data-mobile-view="pcb">PCB</button>
   </nav>
+<script>const PROJECT=JSON.parse(decodeURIComponent(escape(atob('eyJuYW1lIjoiUENCX3Rlc3QiLCJyZXYiOiIyMDI2LTEyLTA4IDEwOjI2OjI3IiwiYm9hcmQiOnsid2lkdGgiOjU1LCJoZWlnaHQiOjY1LjUsIm91dGxpbmUiOlt7IngiOjAsInkiOjY1LjV9LHsieCI6MCwieSI6MH0seyJ4Ijo1NSwieSI6MH0seyJ4Ijo1NSwieSI6NjUuNX0seyJ4IjowLCJ5Ijo2NS41fV0sImNvcm5lclJhZGl1cyI6Mywib3ZlcmxheXMiOnsidG9wIjpbeyJ0eXBlIjoiYXJjIiwiY3giOjQuMjI3LCJjeSI6NjEuMjcyOTk5OTk5OTk5OTk2LCJyIjoyLjcsImExIjowLCJhMiI6LTM2MCwid2lkdGgiOjAuMn0seyJ0eXBlIjoiYXJjIiwiY3giOjQuMjI3LCJjeSI6NC4yNzI5ODk5OTk5OTk5OTMsInIiOjIuNywiYTEiOjAsImEyIjotMzYwLCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJhcmMiLCJjeCI6NTEuMjI2OTksImN5Ijo0LjI3Mjk4OTk5OTk5OTk5MywiciI6Mi43LCJhMSI6MCwiYTIiOi0zNjAsIndpZHRoIjowLjJ9LHsidHlwZSI6ImFyYyIsImN4Ijo1MC43MjcsImN5Ijo2MS4yNzI5OTk5OTk5OTk5OTYsInIiOjIuNywiYTEiOjAsImEyIjotMzYwLCJ3aWR0aCI6MC4yfV0sImJvdHRvbSI6W3sidHlwZSI6ImxpbmUiLCJ4MSI6MTIuNiwieTEiOjIyLjE3NTE1OTk5OTk5OTk5OCwieDIiOjI4Ljg1LCJ5MiI6MjIuMTc1MTU5OTk5OTk5OTk4LCJ3aWR0aCI6MC41fSx7InR5cGUiOiJsaW5lIiwieDEiOjI2LjM1LCJ5MSI6MjAuOTI1MTU5OTk5OTk5OTk4LCJ4MiI6MjguODUsInkyIjoyMi4xNzUxNTk5OTk5OTk5OTgsIndpZHRoIjowLjV9LHsidHlwZSI6ImxpbmUiLCJ4MSI6MjYuMzUsInkxIjoyMy40MjUxNTk5OTk5OTk5OTgsIngyIjoyOC44NSwieTIiOjIyLjE3NTE1OTk5OTk5OTk5OCwid2lkdGgiOjAuNX0seyJ0eXBlIjoibGluZSIsIngxIjoyLjU5OTk5OTk5OTk5OTk5OTYsInkxIjozMi4xNzUxNiwieDIiOjguMSwieTIiOjMyLjE3NTE2LCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJsaW5lIiwieDEiOjIuNTk5OTk5OTk5OTk5OTk5NiwieTEiOjMyLjE3NTE2LCJ4MiI6Mi41OTk5OTk5OTk5OTk5OTk2LCJ5MiI6MjMuNjc1MTU5OTk5OTk5OTk4LCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJsaW5lIiwieDEiOjIuNTk5OTk5OTk5OTk5OTk5NiwieTEiOjIwLjY3NTE1OTk5OTk5OTk5OCwieDIiOjIuNTk5OTk5OTk5OTk5OTk5NiwieTIiOjEyLjE3NTE1OTk5OTk5OTk5OCwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsIngxIjoyLjU5OTk5OTk5OTk5OTk5OTYsInkxIjoxMi4xNzUxNTk5OTk5OTk5OTgsIngyIjo4LjEsInkyIjoxMi4xNzUxNTk5OTk5OTk5OTgsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJ4MSI6MzUuMDk5OTk5OTk5OTk5OTk0LCJ5MSI6MTIuMTc1MTU5OTk5OTk5OTk4LCJ4MiI6NDAuNTk5OTk5OTk5OTk5OTk0LCJ5MiI6MTIuMTc1MTU5OTk5OTk5OTk4LCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJsaW5lIiwieDEiOjQwLjU5OTk5OTk5OTk5OTk5NCwieTEiOjIwLjQ5OTk5OTk5OTk5OTk5MywieDIiOjQwLjU5OTk5OTk5OTk5OTk5NCwieTIiOjEyLjE3NTE1OTk5OTk5OTk5OCwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsIngxIjo0MC41OTk5OTk5OTk5OTk5OTQsInkxIjozMi4xNzUxNiwieDIiOjQwLjU5OTk5OTk5OTk5OTk5NCwieTIiOjIzLjg1MDMxOTk5OTk5OTk5Niwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsIngxIjozNS4xOTk5OTk5OTk5OTk5OTYsInkxIjozMi4xNzUxNiwieDIiOjQwLjU5OTk5OTk5OTk5OTk5NCwieTIiOjMyLjE3NTE2LCJ3aWR0aCI6MC4yfV19fSwiY29tcG9uZW50cyI6W3sicmVmIjoiWDIyIiwiYXNzZW1ibHlEaXNhYmxlZCI6ZmFsc2UsInNvdXJjZVVuaXF1ZUlkIjoiXFxOUEFFWFNKQSIsImNvbW1lbnQiOiJCM0ItWEgtQSIsInBhcmFtZXRlcnMiOnsiSGVscFVSTCI6Imh0dHBzOi8vd3d3LmNoaXBkaXAucnUvcHJvZHVjdC9iM2IteGgtYS12aWxrYS1wcnlhbWF5YS1uYS1wbGF0dS0yLjVtbS1qc3QtMjAzODIwNDMwIn0sInZhbHVlIjoiQjNCLVhILUEiLCJmb290cHJpbnQiOiJYX0IzQi1YSC1BIiwibGF5ZXIiOiJUb3AiLCJ4Ijo0Mi43MjcsInkiOjYwLjMxMjk5OTk5OTk5OTk5NSwicm90IjotMTgwLCJkZXNpZ25hdG9yIjp7InZpc2libGUiOnRydWUsInRleHQiOiJYMjIiLCJ4Ijo0MS40MjI2NiwieSI6NjQuODA3NzUsInJvdGF0aW9uIjowLCJzaXplIjoxLjUyNCwic3Ryb2tlV2lkdGgiOjAuMjU0LCJtaXJyb3JlZCI6ZmFsc2V9LCJwYWRzIjpbeyJ4IjoyLjg3ODA5Mzc2MDAwNTE3ZS0xNSwieSI6NS4wOCwidyI6MiwiaCI6Miwicm90YXRpb24iOjE4MCwic2hhcGUiOiJhbHRpdW0tMiIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MiwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIxIiwibmV0IjoiKzVfTEVEIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjEuNDM5MDQ2ODgwMDAyNTllLTE1LCJ5IjoyLjU0LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6MTgwLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjIiLCJuZXQiOiJHTkQiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9LHsieCI6MCwieSI6MCwidyI6MiwiaCI6Miwicm90YXRpb24iOjE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIzIiwibmV0IjoiIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifV0sInNpbGsiOltdLCJncm91cEtleSI6IkIzQi1YSC1BfFhfQjNCLVhILUEifSx7InJlZiI6IlgyMSIsImFzc2VtYmx5RGlzYWJsZWQiOmZhbHNlLCJzb3VyY2VVbmlxdWVJZCI6IlxcT1VBRVJPVkwiLCJjb21tZW50IjoiQjNCLVhILUEiLCJwYXJhbWV0ZXJzIjp7IkhlbHBVUkwiOiJodHRwczovL3d3dy5jaGlwZGlwLnJ1L3Byb2R1Y3QvYjNiLXhoLWEtdmlsa2EtcHJ5YW1heWEtbmEtcGxhdHUtMi41bW0tanN0LTIwMzgyMDQzMCJ9LCJ2YWx1ZSI6IkIzQi1YSC1BIiwiZm9vdHByaW50IjoiWF9CM0ItWEgtQSIsImxheWVyIjoiVG9wIiwieCI6NS4yMjY5OSwieSI6NDUuMzEyOTk5OTk5OTk5OTk1LCJyb3QiOi0xODAsImRlc2lnbmF0b3IiOnsidmlzaWJsZSI6dHJ1ZSwidGV4dCI6IlgyMSIsIngiOjIuMTc2NTcsInkiOjM2LjgwNzc1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6Mi44NzgwOTM3NjAwMDUxN2UtMTUsInkiOjUuMDgsInciOjIsImgiOjIsInJvdGF0aW9uIjoxODAsInNoYXBlIjoiYWx0aXVtLTIiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjIsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMSIsIm5ldCI6IiszLDMgQiIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4IjoxLjQzOTA0Njg4MDAwMjU5ZS0xNSwieSI6Mi41NCwidyI6MiwiaCI6Miwicm90YXRpb24iOjE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIyIiwibmV0IjoiR05EIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjAsInkiOjAsInciOjIsImgiOjIsInJvdGF0aW9uIjoxODAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMyIsIm5ldCI6IiIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn1dLCJzaWxrIjpbXSwiZ3JvdXBLZXkiOiJCM0ItWEgtQXxYX0IzQi1YSC1BIn0seyJyZWYiOiJYMTciLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXElPSUhNU0tFIiwiY29tbWVudCI6IkIzQi1YSC1BIiwicGFyYW1ldGVycyI6eyJIZWxwVVJMIjoiaHR0cHM6Ly93d3cuY2hpcGRpcC5ydS9wcm9kdWN0L2IzYi14aC1hLXZpbGthLXByeWFtYXlhLW5hLXBsYXR1LTIuNW1tLWpzdC0yMDM4MjA0MzAifSwidmFsdWUiOiJCM0ItWEgtQSIsImZvb3RwcmludCI6IlhfQjNCLVhILUEiLCJsYXllciI6IlRvcCIsIngiOjQ2Ljk5OTk5LCJ5Ijo0Mi41Mzk5OTk5OTk5OTk5OSwicm90IjotMTgwLCJkZXNpZ25hdG9yIjp7InZpc2libGUiOnRydWUsInRleHQiOiJYMTciLCJ4Ijo0NS44MjI2MSwieSI6MzQuMDM0NzQ5OTk5OTk5OTk1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6Mi44NzgwOTM3NjAwMDUxN2UtMTUsInkiOjUuMDgsInciOjIsImgiOjIsInJvdGF0aW9uIjoxODAsInNoYXBlIjoiYWx0aXVtLTIiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjIsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMSIsIm5ldCI6Ik5ldFI5XzEiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9LHsieCI6MS40MzkwNDY4ODAwMDI1OWUtMTUsInkiOjIuNTQsInciOjIsImgiOjIsInJvdGF0aW9uIjoxODAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMiIsIm5ldCI6Ik5ldFIxMF8xIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjAsInkiOjAsInciOjIsImgiOjIsInJvdGF0aW9uIjoxODAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMyIsIm5ldCI6IiIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn1dLCJzaWxrIjpbXSwiZ3JvdXBLZXkiOiJCM0ItWEgtQXxYX0IzQi1YSC1BIn0seyJyZWYiOiJYMTAiLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXE1GWUdTS0ZFIiwiY29tbWVudCI6IkIzQi1YSC1BIiwicGFyYW1ldGVycyI6eyJIZWxwVVJMIjoiaHR0cHM6Ly93d3cuY2hpcGRpcC5ydS9wcm9kdWN0L2IzYi14aC1hLXZpbGthLXByeWFtYXlhLW5hLXBsYXR1LTIuNW1tLWpzdC0yMDM4MjA0MzAifSwidmFsdWUiOiJCM0ItWEgtQSIsImZvb3RwcmludCI6IlhfQjNCLVhILUEiLCJsYXllciI6IlRvcCIsIngiOjI4LjIwMDQwMDAwMDAwMDAwMiwieSI6NDMuMjcyOTk5OTk5OTk5OTk2LCJyb3QiOi05MCwiZGVzaWduYXRvciI6eyJ2aXNpYmxlIjp0cnVlLCJ0ZXh0IjoiWDEwIiwieCI6MzIuMDQ5NjIsInkiOjQ5LjMwNzc1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6MS40MzkwNDY4ODAwMDI1OWUtMTUsInkiOjUuMDgsInciOjIsImgiOjIsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoyLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjEiLCJuZXQiOiJOZXRSMTBfMSIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4Ijo3LjE5NTIzNDQwMDAxMjkzZS0xNiwieSI6Mi41NCwidyI6MiwiaCI6Miwicm90YXRpb24iOi0xODAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMiIsIm5ldCI6IkdORCIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4IjowLCJ5IjowLCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIzIiwibmV0IjoiIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifV0sInNpbGsiOltdLCJncm91cEtleSI6IkIzQi1YSC1BfFhfQjNCLVhILUEifSx7InJlZiI6Ilg5IiwiYXNzZW1ibHlEaXNhYmxlZCI6ZmFsc2UsInNvdXJjZVVuaXF1ZUlkIjoiXFxETFhEUENXUSIsImNvbW1lbnQiOiJCM0ItWEgtQSIsInBhcmFtZXRlcnMiOnsiSGVscFVSTCI6Imh0dHBzOi8vd3d3LmNoaXBkaXAucnUvcHJvZHVjdC9iM2IteGgtYS12aWxrYS1wcnlhbWF5YS1uYS1wbGF0dS0yLjVtbS1qc3QtMjAzODIwNDMwIn0sInZhbHVlIjoiQjNCLVhILUEiLCJmb290cHJpbnQiOiJYX0IzQi1YSC1BIiwibGF5ZXIiOiJUb3AiLCJ4IjoxNC41MzkzOTk5OTk5OTk5OTksInkiOjQzLjI3Mjk5OTk5OTk5OTk5Niwicm90IjotOTAsImRlc2lnbmF0b3IiOnsidmlzaWJsZSI6dHJ1ZSwidGV4dCI6Ilg5IiwieCI6MTkuMTg0NDEsInkiOjQ4LjgwNzc1OTk5OTk5OTk5NSwicm90YXRpb24iOjAsInNpemUiOjEuNTI0LCJzdHJva2VXaWR0aCI6MC4yNTQsIm1pcnJvcmVkIjpmYWxzZX0sInBhZHMiOlt7IngiOjEuNDM5MDQ2ODgwMDAyNTllLTE1LCJ5Ijo1LjA4LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMiIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MiwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIxIiwibmV0IjoiTmV0UjlfMSIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4Ijo3LjE5NTIzNDQwMDAxMjkzZS0xNiwieSI6Mi41NCwidyI6MiwiaCI6Miwicm90YXRpb24iOi0xODAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMiIsIm5ldCI6IkdORCIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4IjowLCJ5IjowLCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIzIiwibmV0IjoiIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifV0sInNpbGsiOltdLCJncm91cEtleSI6IkIzQi1YSC1BfFhfQjNCLVhILUEifSx7InJlZiI6IlgyIiwiYXNzZW1ibHlEaXNhYmxlZCI6ZmFsc2UsInNvdXJjZVVuaXF1ZUlkIjoiXFxVTU9TWE5TUiIsImNvbW1lbnQiOiJCM0ItWEgtQSIsInBhcmFtZXRlcnMiOnsiSGVscFVSTCI6Imh0dHBzOi8vd3d3LmNoaXBkaXAucnUvcHJvZHVjdC9iM2IteGgtYS12aWxrYS1wcnlhbWF5YS1uYS1wbGF0dS0yLjVtbS1qc3QtMjAzODIwNDMwIn0sInZhbHVlIjoiQjNCLVhILUEiLCJmb290cHJpbnQiOiJYX0IzQi1YSC1BIiwibGF5ZXIiOiJUb3AiLCJ4IjoyOC4yMDA0MDAwMDAwMDAwMDIsInkiOjU5LjI2Niwicm90IjotOTAsImRlc2lnbmF0b3IiOnsidmlzaWJsZSI6dHJ1ZSwidGV4dCI6IlgyIiwieCI6MjYuMzc0ODIsInkiOjY0LjgwNzc1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6MS40MzkwNDY4ODAwMDI1OWUtMTUsInkiOjUuMDgsInciOjIsImgiOjIsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoyLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjEiLCJuZXQiOiJOZXRSMl8xIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjcuMTk1MjM0NDAwMDEyOTNlLTE2LCJ5IjoyLjU0LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIyIiwibmV0IjoiR05EIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjAsInkiOjAsInciOjIsImgiOjIsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjMiLCJuZXQiOiIiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9XSwic2lsayI6W10sImdyb3VwS2V5IjoiQjNCLVhILUF8WF9CM0ItWEgtQSJ9LHsicmVmIjoiWDEiLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXEpPQk1BT1JTIiwiY29tbWVudCI6IkIzQi1YSC1BIiwicGFyYW1ldGVycyI6eyJIZWxwVVJMIjoiaHR0cHM6Ly93d3cuY2hpcGRpcC5ydS9wcm9kdWN0L2IzYi14aC1hLXZpbGthLXByeWFtYXlhLW5hLXBsYXR1LTIuNW1tLWpzdC0yMDM4MjA0MzAifSwidmFsdWUiOiJCM0ItWEgtQSIsImZvb3RwcmludCI6IlhfQjNCLVhILUEiLCJsYXllciI6IlRvcCIsIngiOjE0LjUzOTM5OTk5OTk5OTk5OSwieSI6NTkuMjY2LCJyb3QiOi05MCwiZGVzaWduYXRvciI6eyJ2aXNpYmxlIjp0cnVlLCJ0ZXh0IjoiWDEiLCJ4IjoxMi45MzgzMjk5OTk5OTk5OTksInkiOjY0LjgwNzc1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6MS40MzkwNDY4ODAwMDI1OWUtMTUsInkiOjUuMDgsInciOjIsImgiOjIsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoyLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjEiLCJuZXQiOiJOZXRSMV8xIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjcuMTk1MjM0NDAwMDEyOTNlLTE2LCJ5IjoyLjU0LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjoxLCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIyIiwibmV0IjoiR05EIiwicGFkVHlwZSI6InRoIiwibGF5ZXJzIjpbIlRvcCIsIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoicm91bmQifSx7IngiOjAsInkiOjAsInciOjIsImgiOjIsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjEsImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjMiLCJuZXQiOiIiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9XSwic2lsayI6W10sImdyb3VwS2V5IjoiQjNCLVhILUF8WF9CM0ItWEgtQSJ9LHsicmVmIjoiUjEwIiwiYXNzZW1ibHlEaXNhYmxlZCI6ZmFsc2UsInNvdXJjZVVuaXF1ZUlkIjoiXFxPVktPQk5IRCIsImNvbW1lbnQiOiJSX0MyLTMzSC0wLDI1QlQiLCJwYXJhbWV0ZXJzIjp7IlNwZWNHcm91cCI6ItCg0LXQt9C40YHRgtC+0YDRiyIsIlNwZWNOYW1lIjoiIiwiU3BlY05vdGUiOiIiLCJWYWx1ZSI6IjQuNSDQuiJ9LCJ2YWx1ZSI6IlJfQzItMzNILTAsMjVCVCIsImZvb3RwcmludCI6IlJfQzItMzNILTAsMjVCVCIsImxheWVyIjoiVG9wIiwieCI6MzEuNzI3LCJ5IjozOC4yNzI5OTk5OTk5OTk5OTYsInJvdCI6MCwiZGVzaWduYXRvciI6eyJ2aXNpYmxlIjp0cnVlLCJ0ZXh0IjoiUjEwIiwieCI6MjcuOTY4NjIsInkiOjM1Ljg4ODc0OTk5OTk5OTk5NSwicm90YXRpb24iOjAsInNpemUiOjEuNTI0LCJzdHJva2VXaWR0aCI6MC4yNTQsIm1pcnJvcmVkIjpmYWxzZX0sInBhZHMiOlt7IngiOi01LCJ5IjowLCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjowLjksImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjIiLCJuZXQiOiIrMywzIEIiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9LHsieCI6NSwieSI6MCwidyI6MiwiaCI6Miwicm90YXRpb24iOjAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MC45LCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIxIiwibmV0IjoiTmV0UjEwXzEiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9XSwic2lsayI6W10sImdyb3VwS2V5IjoiUl9DMi0zM0gtMCwyNUJUfFJfQzItMzNILTAsMjVCVCJ9LHsicmVmIjoiUjkiLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXFBZQURaRFpJIiwiY29tbWVudCI6IlJfQzItMzNILTAsMjVCVCIsInBhcmFtZXRlcnMiOnsiU3BlY0dyb3VwIjoi0KDQtdC30LjRgdGC0L7RgNGLIiwiU3BlY05hbWUiOiIiLCJTcGVjTm90ZSI6IiIsIlZhbHVlIjoiNC41INC6In0sInZhbHVlIjoiUl9DMi0zM0gtMCwyNUJUIiwiZm9vdHByaW50IjoiUl9DMi0zM0gtMCwyNUJUIiwibGF5ZXIiOiJUb3AiLCJ4IjoxOC4wNjYwMDAwMDAwMDAwMDMsInkiOjM4LjI3Mjk5OTk5OTk5OTk5Niwicm90IjotMTgwLCJkZXNpZ25hdG9yIjp7InZpc2libGUiOnRydWUsInRleHQiOiJSOSIsIngiOjEzLjEwMzQwOTk5OTk5OTk5OCwieSI6MzUuODg4NzQ5OTk5OTk5OTk1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6LTUsInkiOjIuODMyNzY5NDQ4ODIzOTllLTE1LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6MTgwLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjAuOSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMiIsIm5ldCI6IiszLDMgQiIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4Ijo1LCJ5IjotMi44MzI3Njk0NDg4MjM5OWUtMTUsInciOjIsImgiOjIsInJvdGF0aW9uIjowLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjAuOSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMSIsIm5ldCI6Ik5ldFI5XzEiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9XSwic2lsayI6W10sImdyb3VwS2V5IjoiUl9DMi0zM0gtMCwyNUJUfFJfQzItMzNILTAsMjVCVCJ9LHsicmVmIjoiUjIiLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXFlRWldSWFFRIiwiY29tbWVudCI6IlJfQzItMzNILTAsMjVCVCIsInBhcmFtZXRlcnMiOnsiU3BlY0dyb3VwIjoi0KDQtdC30LjRgdGC0L7RgNGLIiwiU3BlY05hbWUiOiIiLCJTcGVjTm90ZSI6IiIsIlZhbHVlIjoiNDAwIn0sInZhbHVlIjoiUl9DMi0zM0gtMCwyNUJUIiwiZm9vdHByaW50IjoiUl9DMi0zM0gtMCwyNUJUIiwibGF5ZXIiOiJUb3AiLCJ4IjozMS43MjcsInkiOjU0LjI3Mjk5OTk5OTk5OTk5Niwicm90IjowLCJkZXNpZ25hdG9yIjp7InZpc2libGUiOnRydWUsInRleHQiOiJSMiIsIngiOjI2LjY4NDQxLCJ5Ijo1MS44MDc3NSwicm90YXRpb24iOjAsInNpemUiOjEuNTI0LCJzdHJva2VXaWR0aCI6MC4yNTQsIm1pcnJvcmVkIjpmYWxzZX0sInBhZHMiOlt7IngiOi01LCJ5IjowLCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6LTE4MCwic2hhcGUiOiJhbHRpdW0tMSIsInNoYXBlS2luZCI6ImNpcmNsZSIsInNoYXBlQ29kZSI6MSwiY3JQY3QiOjUwLCJob2xlIjowLjksImlzVGhyb3VnaEhvbGUiOnRydWUsInBpbiI6IjIiLCJuZXQiOiIrNV9MRUQiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9LHsieCI6NSwieSI6MCwidyI6MiwiaCI6Miwicm90YXRpb24iOjAsInNoYXBlIjoiYWx0aXVtLTEiLCJzaGFwZUtpbmQiOiJjaXJjbGUiLCJzaGFwZUNvZGUiOjEsImNyUGN0Ijo1MCwiaG9sZSI6MC45LCJpc1Rocm91Z2hIb2xlIjp0cnVlLCJwaW4iOiIxIiwibmV0IjoiTmV0UjJfMSIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn1dLCJzaWxrIjpbXSwiZ3JvdXBLZXkiOiJSX0MyLTMzSC0wLDI1QlR8Ul9DMi0zM0gtMCwyNUJUIn0seyJyZWYiOiJSMSIsImFzc2VtYmx5RGlzYWJsZWQiOmZhbHNlLCJzb3VyY2VVbmlxdWVJZCI6IlxcV0lVQURERFkiLCJjb21tZW50IjoiUl9DMi0zM0gtMCwyNUJUIiwicGFyYW1ldGVycyI6eyJTcGVjR3JvdXAiOiLQoNC10LfQuNGB0YLQvtGA0YsiLCJTcGVjTmFtZSI6IiIsIlNwZWNOb3RlIjoiIiwiVmFsdWUiOiI0MDAifSwidmFsdWUiOiJSX0MyLTMzSC0wLDI1QlQiLCJmb290cHJpbnQiOiJSX0MyLTMzSC0wLDI1QlQiLCJsYXllciI6IlRvcCIsIngiOjE4LjA2NjAwMDAwMDAwMDAwMywieSI6NTQuMjcyOTk5OTk5OTk5OTk2LCJyb3QiOi0xODAsImRlc2lnbmF0b3IiOnsidmlzaWJsZSI6dHJ1ZSwidGV4dCI6IlIxIiwieCI6MTMuMTg0NDEsInkiOjUxLjgwNzc1LCJyb3RhdGlvbiI6MCwic2l6ZSI6MS41MjQsInN0cm9rZVdpZHRoIjowLjI1NCwibWlycm9yZWQiOmZhbHNlfSwicGFkcyI6W3sieCI6LTUsInkiOjIuODMyNzY5NDQ4ODIzOTllLTE1LCJ3IjoyLCJoIjoyLCJyb3RhdGlvbiI6MTgwLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjAuOSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMiIsIm5ldCI6Iis1X0xFRCIsInBhZFR5cGUiOiJ0aCIsImxheWVycyI6WyJUb3AiLCJCb3R0b20iXSwiZHJpbGxTaGFwZSI6InJvdW5kIn0seyJ4Ijo1LCJ5IjotMi44MzI3Njk0NDg4MjM5OWUtMTUsInciOjIsImgiOjIsInJvdGF0aW9uIjowLCJzaGFwZSI6ImFsdGl1bS0xIiwic2hhcGVLaW5kIjoiY2lyY2xlIiwic2hhcGVDb2RlIjoxLCJjclBjdCI6NTAsImhvbGUiOjAuOSwiaXNUaHJvdWdoSG9sZSI6dHJ1ZSwicGluIjoiMSIsIm5ldCI6Ik5ldFIxXzEiLCJwYWRUeXBlIjoidGgiLCJsYXllcnMiOlsiVG9wIiwiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJyb3VuZCJ9XSwic2lsayI6W10sImdyb3VwS2V5IjoiUl9DMi0zM0gtMCwyNUJUfFJfQzItMzNILTAsMjVCVCJ9LHsicmVmIjoiQTEiLCJhc3NlbWJseURpc2FibGVkIjpmYWxzZSwic291cmNlVW5pcXVlSWQiOiJcXFlRSUhOUE9ZIiwiY29tbWVudCI6Ik1JTkk1NjBfUFJPIiwicGFyYW1ldGVycyI6eyJIZWxwVVJMIjoiaHR0cHM6Ly93d3cub3pvbi5ydS9wcm9kdWN0L3Bvbml6aGF5dXNoY2hpeS1kYy1kYy1wcmVvYnJhem92YXRlbC1taW5pNTYwLXByby1pei03LTMydi12LTV2LTVhLTE1NjUyNzI5NjcvP2F0PTFwR3IxUHo5VmxwclB2bGNSVGREdUJldFJqX0lubmV3JnNoPWxPOUhYSDhLWGciLCJWYWx1ZSI6IjUg0JIifSwidmFsdWUiOiJNSU5JNTYwX1BSTyIsImZvb3RwcmludCI6Ik1DVTogTUlOSTU2MC1QUk8iLCJsYXllciI6IkJvdHRvbSIsIngiOjUuMTAwMDAwMDAwMDAwMDAwNSwieSI6MzEuMTc1MTU5OTk5OTk5OTk4LCJyb3QiOi05MCwiZGVzaWduYXRvciI6eyJ2aXNpYmxlIjp0cnVlLCJ0ZXh0IjoiQTEiLCJ4Ijo0NC42NDI2Njk5OTk5OTk5OTUsInkiOjEzLjEzNDc0OTk5OTk5OTk5Nywicm90YXRpb24iOjAsInNpemUiOjEuNTI0LCJzdHJva2VXaWR0aCI6MC4yNTQsIm1pcnJvcmVkIjp0cnVlfSwicGFkcyI6W3sieCI6MTQuNjc1MTYsInkiOjMyLjYsInciOjgsImgiOjUsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoicm91bmRlZFJlY3QiLCJzaGFwZUNvZGUiOjIsImNyUGN0Ijo1MCwiaG9sZSI6MCwiaXNUaHJvdWdoSG9sZSI6ZmFsc2UsInBpbiI6IjQiLCJuZXQiOiJHTkQiLCJwYWRUeXBlIjoic21kIiwibGF5ZXJzIjpbIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoibm9uZSJ9LHsieCI6My4zMjQ4NDAwMDAwMDAwMSwieSI6MzIuNiwidyI6OCwiaCI6NSwicm90YXRpb24iOjAsInNoYXBlIjoiYWx0aXVtLTIiLCJzaGFwZUtpbmQiOiJyb3VuZGVkUmVjdCIsInNoYXBlQ29kZSI6MiwiY3JQY3QiOjUwLCJob2xlIjowLCJpc1Rocm91Z2hIb2xlIjpmYWxzZSwicGluIjoiMyIsIm5ldCI6Iis1X0xFRCIsInBhZFR5cGUiOiJzbWQiLCJsYXllcnMiOlsiQm90dG9tIl0sImRyaWxsU2hhcGUiOiJub25lIn0seyJ4IjoxNC42NzUxNiwieSI6MC4zOTk5OTk5OTk5OTk5OTYsInciOjgsImgiOjUsInJvdGF0aW9uIjotMTgwLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoicm91bmRlZFJlY3QiLCJzaGFwZUNvZGUiOjIsImNyUGN0Ijo1MCwiaG9sZSI6MCwiaXNUaHJvdWdoSG9sZSI6ZmFsc2UsInBpbiI6IjIiLCJuZXQiOiIiLCJwYWRUeXBlIjoic21kIiwibGF5ZXJzIjpbIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoibm9uZSJ9LHsieCI6My4zMjQ4NCwieSI6MC4zOTk5OTk5OTk5OTk5OTksInciOjgsImgiOjUsInJvdGF0aW9uIjowLCJzaGFwZSI6ImFsdGl1bS0yIiwic2hhcGVLaW5kIjoicm91bmRlZFJlY3QiLCJzaGFwZUNvZGUiOjIsImNyUGN0Ijo1MCwiaG9sZSI6MCwiaXNUaHJvdWdoSG9sZSI6ZmFsc2UsInBpbiI6IjEiLCJuZXQiOiIiLCJwYWRUeXBlIjoic21kIiwibGF5ZXJzIjpbIkJvdHRvbSJdLCJkcmlsbFNoYXBlIjoibm9uZSJ9XSwic2lsayI6W3sidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6LTAuNjc1MTU5OTk5OTk5OTksInkxIjozNS4xLCJ4MiI6Ny4zMjQ4NDAwMDAwMDAwMSwieTIiOjM1LjEsIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOjcuMzI0ODQwMDAwMDAwMDEsInkxIjozMywieDIiOjcuMzI0ODQwMDAwMDAwMDEsInkyIjozNS4xLCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjo3LjMyNDg0MDAwMDAwMDAxLCJ5MSI6MzMsIngyIjoxMC42NzUxNiwieTIiOjMzLCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjoxMC42NzUxNiwieTEiOjMzLCJ4MiI6MTAuNjc1MTYsInkyIjozNS4xLCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjoxMC42NzUxNiwieTEiOjM1LjEsIngyIjoxOC42NzUxNiwieTIiOjM1LjEsIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOjE4LjY3NTE2LCJ5MSI6MzAuMSwieDIiOjE4LjY3NTE2LCJ5MiI6MzUuMSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6MTgsInkxIjozMC4xLCJ4MiI6MTguNjc1MTYsInkyIjozMC4xLCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjoxOCwieTEiOjIuODk5OTk5OTk5OTk5OTksIngyIjoxOCwieTIiOjMwLjEsIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOjE4LCJ5MSI6Mi44OTk5OTk5OTk5OTk5OSwieDIiOjE4LjY3NTE2LCJ5MiI6Mi44OTk5OTk5OTk5OTk5OSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6MTguNjc1MTYsInkxIjotMi4xMDAwMDAwMDAwMDAwMSwieDIiOjE4LjY3NTE2LCJ5MiI6Mi44OTk5OTk5OTk5OTk5OSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6MTAuNjc1MTYsInkxIjotMi4xLCJ4MiI6MTguNjc1MTYsInkyIjotMi4xMDAwMDAwMDAwMDAwMSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6MTAuNjc1MTYsInkxIjotMi4xLCJ4MiI6MTAuNjc1MTYsInkyIjotMy4wMjQwMjY3MTA5MzA3OWUtMTUsIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOjcuMzI0ODQsInkxIjotMi4wNzQ5NTgyOTY5NTIzOWUtMTUsIngyIjoxMC42NzUxNiwieTIiOi0zLjAyNDAyNjcxMDkzMDc5ZS0xNSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6Ny4zMjQ4NCwieTEiOi0yLjEsIngyIjo3LjMyNDg0LCJ5MiI6LTIuMDc0OTU4Mjk2OTUyMzllLTE1LCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjotMC42NzUxNjAwMDAwMDAwMDEsInkxIjotMi4xLCJ4MiI6Ny4zMjQ4NCwieTIiOi0yLjEsIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOi0wLjY3NTE2MDAwMDAwMDAwMSwieTEiOi0yLjEsIngyIjotMC42NzUxNTk5OTk5OTk5OTksInkyIjoyLjksIndpZHRoIjowLjE1fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjo1NywieDEiOi0wLjY3NTE1OTk5OTk5OTk5OSwieTEiOjIuOSwieDIiOjguMjE1MDMxNDAxNTg5NTdlLTE2LCJ5MiI6Mi45LCJ3aWR0aCI6MC4xNX0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6NTcsIngxIjo4LjIxNTAzMTQwMTU4OTU3ZS0xNiwieTEiOjIuOSwieDIiOjguNTI2NjM2MDQwOTYwMjFlLTE1LCJ5MiI6MzAuMSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6LTAuNjc1MTU5OTk5OTk5OTkxLCJ5MSI6MzAuMSwieDIiOjguNTI2NjM2MDQwOTYwMjFlLTE1LCJ5MiI6MzAuMSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjU3LCJ4MSI6LTAuNjc1MTU5OTk5OTk5OTkxLCJ5MSI6MzAuMSwieDIiOi0wLjY3NTE1OTk5OTk5OTk5LCJ5MiI6MzUuMSwid2lkdGgiOjAuMTV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjcxLCJ4MSI6MTkuMjUsInkxIjotMi43NTAwMDAwMDAwMDAwMSwieDIiOi0xLjI1LCJ5MiI6LTIuNzIxMTcsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjcxLCJ4MSI6MTkuMjUsInkxIjotMi43NTAwMDAwMDAwMDAwMSwieDIiOjE5LjI1LCJ5MiI6MzUuNzUsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjcxLCJ4MSI6LTEuMjQ5OTk5OTk5OTk5OTksInkxIjozNS43NSwieDIiOjE5LjI1LCJ5MiI6MzUuNzUsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjcxLCJ4MSI6LTEuMjUwMDEsInkxIjotMi43MjExNywieDIiOi0xLjI0OTk5OTk5OTk5OTk5LCJ5MiI6MzUuNzUsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjM0LCJ4MSI6LTAuOTk5OTk5OTk5OTk5OTkxLCJ5MSI6MzAuMSwieDIiOi0wLjk5OTk5OTk5OTk5OTk5LCJ5MiI6MzUuNSwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6MzQsIngxIjotMC45OTk5OTk5OTk5OTk5OSwieTEiOjM1LjUsIngyIjo3LjMyNDg0MDAwMDAwMDAxLCJ5MiI6MzUuNSwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6MzQsIngxIjoxMC42NzUxNiwieTEiOjM1LjUsIngyIjoxOSwieTIiOjM1LjUsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjM0LCJ4MSI6MTksInkxIjozMCwieDIiOjE5LCJ5MiI6MzUuNSwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6MzQsIngxIjoxOSwieTEiOi0yLjUwMDAwMDAwMDAwMDAxLCJ4MiI6MTksInkyIjoyLjk5OTk5OTk5OTk5OTk5LCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjozNCwieDEiOjEwLjUsInkxIjotMi41LCJ4MiI6MTksInkyIjotMi41MDAwMDAwMDAwMDAwMSwid2lkdGgiOjAuMn0seyJ0eXBlIjoibGluZSIsImxheWVyQ29kZSI6MzQsIngxIjotMSwieTEiOi0yLjUsIngyIjo3LjUsInkyIjotMi41LCJ3aWR0aCI6MC4yfSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjozNCwieDEiOi0xLCJ5MSI6LTIuNSwieDIiOi0wLjk5OTk5OTk5OTk5OTk5OSwieTIiOjMsIndpZHRoIjowLjJ9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjM0LCJ4MSI6Ny43NTAwMDAwMDAwMDAwMSwieTEiOjIxLjI1LCJ4MiI6OS4wMDAwMDAwMDAwMDAwMSwieTIiOjIzLjc1LCJ3aWR0aCI6MC41fSx7InR5cGUiOiJsaW5lIiwibGF5ZXJDb2RlIjozNCwieDEiOjEwLjI1LCJ5MSI6MjEuMjUsIngyIjo5LjAwMDAwMDAwMDAwMDAxLCJ5MiI6MjMuNzUsIndpZHRoIjowLjV9LHsidHlwZSI6ImxpbmUiLCJsYXllckNvZGUiOjM0LCJ4MSI6OSwieTEiOjcuNSwieDIiOjkuMDAwMDAwMDAwMDAwMDEsInkyIjoyMy43NSwid2lkdGgiOjAuNX1dLCJncm91cEtleSI6Ik1JTkk1NjBfUFJPfE1DVTogTUlOSTU2MC1QUk8ifV19'))));
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  <script src="export_sources.js"></script>
-  <script src="data.js"></script>
-  <script src="footprints.js"></script>
-  <script src="renderer.js"></script>
-  <script src="app.js"></script>
+function el(name, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function rectEl(cls, x, y, w, h, rx = 0) {
+  const r = el('rect', { class: cls, x, y, width: w, height: h });
+  if (rx) r.setAttribute('rx', rx);
+  return r;
+}
+
+function circleEl(cls, cx, cy, r) { return el('circle', { class: cls, cx, cy, r }); }
+
+const Footprints = {
+  '0402': () => chip2(-1.05, -0.50, 0.55, 1.0, 0.6, 0.36),
+  '0603': () => chip2(-1.55, -0.75, 0.85, 1.5, 0.95, 0.55),
+  '0805': () => chip2(-2.00, -1.00, 1.05, 2.0, 1.25, 0.75),
+  '1206': () => chip2(-2.70, -1.25, 1.25, 2.5, 1.65, 0.95),
+  'SOIC8': () => soic(8),
+  'SOIC14': () => soic(14),
+  'SOT23': () => sot23(),
+  'CONN4': () => connector(4),
+};
+
+function chip2(padX, padY, padW, padH, bodyW2, bodyH2) {
+  const g = el('g');
+  g.appendChild(rectEl('pad', padX, padY, padW, padH, .08));
+  g.appendChild(rectEl('pad', -padX - padW, padY, padW, padH, .08));
+  g.appendChild(rectEl('body', -bodyW2, -bodyH2, bodyW2 * 2, bodyH2 * 2, .08));
+  return g;
+}
+
+function soic(pins) {
+  const g = el('g');
+  const perSide = pins / 2;
+  const pitch = 1.27;
+  const bodyH = (perSide - 1) * pitch + 2.0;
+  for (let i=0; i<perSide; i++) {
+    const y = -((perSide - 1) * pitch) / 2 + i * pitch;
+    g.appendChild(rectEl('pad', -3.3, y-.35, 1.1, .7, .05));
+    g.appendChild(rectEl('pad',  2.2, y-.35, 1.1, .7, .05));
+  }
+  g.appendChild(rectEl('body', -2.2, -bodyH/2, 4.4, bodyH, .12));
+  return g;
+}
+
+function sot23() {
+  const g = el('g');
+  g.appendChild(rectEl('pad', -1.45, -1.25, .9, .7, .05));
+  g.appendChild(rectEl('pad', .55, -1.25, .9, .7, .05));
+  g.appendChild(rectEl('pad', -.45, .55, .9, .7, .05));
+  g.appendChild(rectEl('body', -1.2, -0.8, 2.4, 1.6, .10));
+  return g;
+}
+
+function connector(pins) {
+  const g = el('g');
+  const pitch = 2.0;
+  const start = -((pins - 1) * pitch) / 2;
+  for (let i=0; i<pins; i++) g.appendChild(rectEl('pad', start + i*pitch - .55, -0.75, 1.1, 1.5, .08));
+  g.appendChild(rectEl('body', start - 1.0, -1.7, (pins - 1) * pitch + 2.0, 3.4, .1));
+  return g;
+}
+
+
+function inferPadShape(p, w, h) {
+  const shapeKind = String(p.shapeKind || p.kind || p.padKind || '').toLowerCase();
+  const shape = String(p.shape || p.padShape || '').toLowerCase();
+  const crPct = Number(p.crPct ?? p.cornerRadiusPct ?? p.roundness ?? NaN);
+  const hole = Number(p.hole || p.holeSize || 0);
+  const nearCircle = Math.abs(w - h) <= Math.max(0.04, Math.max(w, h) * 0.08);
+
+  if (shapeKind) return shapeKind;
+  if (shape.includes('circle') || shape.includes('round')) return nearCircle ? 'circle' : 'oval';
+  if (shape.includes('oval') || shape.includes('obround')) return 'oval';
+  if (shape.includes('rounded')) return 'roundedRect';
+
+  // Для сквозных контактных площадок квадратный вид почти всегда хуже читается.
+  // Если в JSON не пришла явная форма, показываем PTH как круг/овал.
+  if (hole > 0.02) return nearCircle ? 'circle' : 'oval';
+
+  if (Number.isFinite(crPct)) {
+    if (crPct >= 90) return nearCircle ? 'circle' : 'oval';
+    if (crPct > 0) return 'roundedRect';
+  }
+  return 'rect';
+}
+
+function drawPad(p) {
+  const w = Math.max(Number(p.w || p.width || 0.6), 0.1);
+  const h = Math.max(Number(p.h || p.height || 0.6), 0.1);
+  const x = Number(p.x || 0);
+  const y = Number(p.y || 0);
+  const crPct = Number(p.crPct ?? p.cornerRadiusPct ?? p.roundness ?? NaN);
+  const kind = inferPadShape(p, w, h);
+
+  let pad;
+  if (kind === 'circle') {
+    pad = circleEl('pad', 0, 0, Math.max(w, h) / 2);
+  } else {
+    let rx = 0;
+    if (kind === 'oval' || kind === 'obround') rx = Math.min(w, h) / 2;
+    else if (kind === 'roundedrect' || kind === 'roundedRect'.toLowerCase()) {
+      rx = Number.isFinite(crPct) && crPct > 0
+        ? Math.max(0, Math.min(100, crPct)) / 100 * Math.min(w, h) / 2
+        : Math.min(w, h) * 0.22;
+    } else if (Number.isFinite(crPct) && crPct > 0) {
+      rx = Math.max(0, Math.min(100, crPct)) / 100 * Math.min(w, h) / 2;
+    }
+    pad = rectEl('pad', -w/2, -h/2, w, h, rx);
+  }
+
+  const g = el('g', { transform: `translate(${x} ${y}) rotate(${Number(p.rotation || 0)})` });
+  g.appendChild(pad);
+
+  const hole = Number(p.hole || p.holeSize || 0);
+  if (hole > 0.02) {
+    g.appendChild(circleEl('pad-hole', 0, 0, hole / 2));
+    g.appendChild(circleEl('tht-marker', 0, 0, Math.max(0.09, Math.min(hole / 2 + 0.07, Math.min(w, h) * 0.24))));
+  }
+  return g;
+}
+
+function makeThroughHolePadsOnly(component) {
+  const g = el('g');
+  (component.pads || []).filter(p => Number(p.hole || p.holeSize || 0) > 0.02 || p.isThroughHole).forEach(p => g.appendChild(drawPad(p)));
+  return g;
+}
+
+function hasThroughHolePads(component) {
+  return Array.isArray(component.pads) && component.pads.some(p => Number(p.hole || p.holeSize || 0) > 0.02 || p.isThroughHole);
+}
+
+function pointsAttr(points) {
+  return (points || []).map(p => `${Number(p.x || 0)},${Number(p.y || 0)}`).join(' ');
+}
+
+function drawPrimitive(item, cls = 'graphic') {
+  const type = String(item.type || 'rect').toLowerCase();
+  let node;
+  if (type === 'circle') {
+    node = circleEl(cls, item.x || item.cx || 0, item.y || item.cy || 0, item.r || item.radius || 0.5);
+  } else if (type === 'line' || type === 'track') {
+    node = el('line', { class: cls, x1:item.x1||0, y1:item.y1||0, x2:item.x2||0, y2:item.y2||0 });
+  } else if (type === 'arc') {
+    const cx = Number(item.cx || 0), cy = Number(item.cy || 0), r = Number(item.r || item.radius || 0);
+
+    // Altium can draw a polarity/orientation dot as an almost zero-length Arc
+    // whose visible diameter comes from LineWidth + round caps. The exporter
+    // explicitly classifies that primitive; do not infer it here from Ref/value.
+    if (cls === 'silk' &&
+        item.markerRole === 'orientationDot' &&
+        item.markerRender === 'strokeDot') {
+      const dotRadius = Math.max(0, Number(item.dotRadius || 0));
+      node = circleEl('silk silk-library-dot', cx, cy, dotRadius);
+      return node;
+    }
+
+    const a1 = Number(item.a1 ?? item.start ?? 0), a2 = Number(item.a2 ?? item.end ?? 0);
+    const rawDelta = Math.abs(a2 - a1);
+    const normalizedDelta = rawDelta % 360;
+    const isFullCircle =
+      item.fullCircle === true ||
+      rawDelta >= 359.9 ||
+      (rawDelta > 0.0001 && normalizedDelta < 0.0001);
+
+    if (isFullCircle) {
+      // SVG cannot draw a 360-degree arc with one A command because start=end.
+      // A real Altium circle is Arc(StartAngle=0, EndAngle=360).
+      //
+      // In PCB libraries the same pin-1/polarity dot is commonly authored in
+      // two different ways:
+      //   1) a filled Region/Fill;
+      //   2) a small 360-degree Arc.
+      //
+      // Region/Fill was already rendered solid, while the Arc inherited
+      // `.silk { fill:none }` and therefore looked like a hollow ring.
+      // Normalize ONLY small full circles from a component footprint so both
+      // library constructions have the same visual result. Coordinates and
+      // radius stay exactly as exported from Altium.
+      // Only the exporter may classify a real footprint orientation/polarity
+      // marker. Do not infer it here from size alone: that was the source of
+      // extra balls from Mechanical/service circles.
+      const isLibraryDot = cls === 'silk' && item.markerRole === 'orientationDot';
+      node = circleEl(isLibraryDot ? `${cls} silk-library-dot` : cls, cx, cy, r);
+    } else {
+      const p1 = polarToLocal(cx, cy, r, a1);
+      const p2 = polarToLocal(cx, cy, r, a2);
+      const delta = normalizedDelta;
+      const largeArc = delta > 180 ? 1 : 0;
+      const sweep = a2 >= a1 ? 1 : 0;
+      node = el('path', { class: cls, d:`M ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArc} ${sweep} ${p2.x} ${p2.y}` });
+    }
+  } else if (type === 'polyline') {
+    node = el('polyline', { class: cls, points: pointsAttr(item.points) });
+  } else if (type === 'polygon' || type === 'region') {
+    node = el('polygon', { class: cls + (cls === 'silk' ? ' silk-fill' : ''), points: pointsAttr(item.points) });
+  } else if (type === 'text' || type === 'string') {
+    const x = Number(item.x || 0);
+    const y = Number(item.y || 0);
+    const rotation = Number(item.rotation || 0);
+    const classes = cls === 'silk'
+      ? `silk-text${item.role === 'designator' ? ' silk-designator' : ''}`
+      : cls;
+    node = el('text', { class: classes, x, y, transform:`rotate(${rotation} ${x} ${y})` });
+    node.textContent = String(item.text || item.value || '');
+    const size = Number(item.size || item.height || 1.0);
+    if (size > 0) node.style.fontSize = `${Math.max(size, 0.65)}px`;
+    if (item.strokeWidth) node.style.strokeWidth = Math.max(Number(item.strokeWidth), 0.03);
+  } else if (type === 'rect' || type === 'fill') {
+    const w = Number(item.w || item.width || 1);
+    const h = Number(item.h || item.height || 1);
+    const hasCenter = Number.isFinite(Number(item.cx)) && Number.isFinite(Number(item.cy));
+    const cx = hasCenter ? Number(item.cx) : Number(item.x || 0);
+    const cy = hasCenter ? Number(item.cy) : Number(item.y || 0);
+    const x = hasCenter ? cx - w/2 : cx;
+    const y = hasCenter ? cy - h/2 : cy;
+    node = rectEl(cls + (type === 'fill' && cls === 'silk' ? ' silk-fill' : ''), x, y, w, h, item.rx||0.05);
+    if (item.rotation) node.setAttribute('transform', `rotate(${Number(item.rotation||0)} ${hasCenter ? cx : x} ${hasCenter ? cy : y})`);
+  } else {
+    node = el('g');
+  }
+  const width = Number(item.width || item.strokeWidth || 0);
+  if (cls === 'silk') {
+    node.style.strokeWidth = Math.max(width, 0.9);
+  } else if (width > 0 && (cls === 'graphic' || cls === 'body')) {
+    node.style.strokeWidth = width;
+  }
+  return node;
+}
+
+function polarToLocal(cx, cy, r, angleDeg) {
+  const a = angleDeg * Math.PI / 180;
+  return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+}
+
+function getPadBounds(p) {
+  const w = Math.max(Number(p.w || p.width || 0.6), 0.1);
+  const h = Math.max(Number(p.h || p.height || 0.6), 0.1);
+  const x = Number(p.x || 0);
+  const y = Number(p.y || 0);
+  return { x, y, w, h, minX:x-w/2, maxX:x+w/2, minY:y-h/2, maxY:y+h/2 };
+}
+
+function unionBounds(items) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  items.forEach(b => {
+    minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY);
+    maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY);
+  });
+  if (!Number.isFinite(minX)) return null;
+  return { minX, minY, maxX, maxY, w:maxX-minX, h:maxY-minY };
+}
+
+function makeAutoSilkFromPads(padBounds) {
+  const b = unionBounds(padBounds);
+  if (!b) return null;
+  // Silk — это именно сборочный контур вокруг посадочного места.
+  // Делаем его компактным: только вокруг pads + небольшой зазор, без огромных body.
+  const gap = 0.28;
+  return rectEl('silk auto-silk', b.minX-gap, b.minY-gap, b.w+gap*2, b.h+gap*2, 0.08);
+}
+
+function footprintFromGeometry(component) {
+  const g = el('g');
+  const pads = component.pads || [];
+  const bodies = component.body || [];
+  const graphics = component.graphics || [];
+  const silk = component.silk || component.silks || component.overlay || [];
+  const silkGeometry = silk.filter(gr => !(String(gr.type || '').toLowerCase() === 'text' && gr.role === 'designator'));
+  const padBounds = [];
+
+  pads.forEach(p => {
+    padBounds.push(getPadBounds(p));
+    g.appendChild(drawPad(p));
+  });
+
+  // Body/graphics оставляем тонкими и спокойными. Яркий монтажный контур — это silk.
+  bodies.forEach(b => g.appendChild(drawPrimitive(b, 'body')));
+  graphics.forEach(gr => g.appendChild(drawPrimitive(gr, 'graphic')));
+
+  if (showSilk) {
+    if (silkGeometry.length) {
+      silkGeometry.forEach(gr => g.appendChild(drawPrimitive(gr, 'silk')));
+    } else {
+      const autoSilk = makeAutoSilkFromPads(padBounds);
+      if (autoSilk) g.appendChild(autoSilk);
+    }
+  }
+
+  if (pads.length && !bodies.length && !graphics.length && !showSilk) {
+    // Когда silk выключен, всё равно оставляем очень тонкий неяркий body,
+    // чтобы компонент не был только набором площадок.
+    const b = unionBounds(padBounds);
+    if (b) {
+      const inset = 0.05;
+      g.appendChild(rectEl('body auto-body', b.minX - inset, b.minY - inset, b.w + inset*2, b.h + inset*2, .06));
+    }
+  }
+
+  return g;
+}
+
+function normalizeFootprintName(name) {
+  const n = String(name || '').toUpperCase().replace(/[ _-]/g, '');
+  if (n.includes('0402') || n.includes('1005')) return '0402';
+  if (n.includes('0603') || n.includes('1608')) return '0603';
+  if (n.includes('0805') || n.includes('2012')) return '0805';
+  if (n.includes('1206') || n.includes('3216')) return '1206';
+  if (n.includes('SOT23')) return 'SOT23';
+  if (n.includes('SOIC14')) return 'SOIC14';
+  if (n.includes('SOIC8')) return 'SOIC8';
+  if (n.includes('CONN4') || n.includes('HDR4')) return 'CONN4';
+  return name;
+}
+
+function makeFootprint(input) {
+  const component = typeof input === 'object' ? input : { footprint: input };
+  if ((Array.isArray(component.pads) && component.pads.length) ||
+      (Array.isArray(component.body) && component.body.length) ||
+      (Array.isArray(component.graphics) && component.graphics.length) ||
+      (Array.isArray(component.silk) && component.silk.length) ||
+      (Array.isArray(component.overlay) && component.overlay.length)) {
+    return footprintFromGeometry(component);
+  }
+  const key = normalizeFootprintName(component.footprint);
+  return (Footprints[key] || Footprints['0603'])();
+}
+
+const svg = document.getElementById('boardSvg');
+const viewport = document.getElementById('viewport');
+const boardLayer = document.getElementById('boardLayer');
+const componentsLayer = document.getElementById('componentsLayer');
+
+let view = { scale: 12, x: 120, y: 80 };
+let currentLayer = 'Top';
+let selectedKey = null;
+let showSilk = true;
+const BOTH_GAP = 10;
+
+function applyView() { viewport.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.scale})`); }
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+function isComponentDisabled(c) { return Boolean(c && c.assemblyDisabled); }
+
+function getGroupKey(c) {
+  // MASTER must not change BOM grouping. Disabled components stay in the same
+  // Value/Footprint group and are only excluded from interaction/progress.
+  return c.groupKey || `${c.layer}|${c.value}|${c.footprint}`;
+}
+
+function polarToPoint(cx, cy, r, angleDeg) {
+  const a = angleDeg * Math.PI / 180;
+  return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+}
+
+function outlineToPath(outline, offsetY = 0) {
+  if (!Array.isArray(outline) || outline.length === 0) return '';
+
+  // Формат v4: [{type:'line', x1,y1,x2,y2}, {type:'arc', cx,cy,r,a1,a2,...}]
+  if (outline[0] && outline[0].type) {
+    let d = '';
+    outline.forEach((seg, i) => {
+      if (seg.type === 'line') {
+        if (i === 0) d += `M ${seg.x1} ${seg.y1 + offsetY} `;
+        d += `L ${seg.x2} ${seg.y2 + offsetY} `;
+      } else if (seg.type === 'arc') {
+        const r = Number(seg.r || seg.radius || 0);
+        let start = Number(seg.a1 ?? seg.start ?? 0);
+        let end = Number(seg.a2 ?? seg.end ?? 0);
+        const p1 = Number.isFinite(Number(seg.x1)) ? {x:Number(seg.x1), y:Number(seg.y1)} : polarToPoint(Number(seg.cx), Number(seg.cy), r, start);
+        const p2 = Number.isFinite(Number(seg.x2)) ? {x:Number(seg.x2), y:Number(seg.y2)} : polarToPoint(Number(seg.cx), Number(seg.cy), r, end);
+        if (i === 0) d += `M ${p1.x} ${p1.y + offsetY} `;
+        // Altium arcs are in PCB coordinate direction; SVG uses screen coordinates,
+        // so the sweep must be inverted to avoid concave corners.
+        let sweep = end >= start ? 0 : 1;
+        let delta = Math.abs(end - start);
+        if (delta > 360) delta %= 360;
+        const largeArc = delta > 180 ? 1 : 0;
+        d += `A ${r} ${r} 0 ${largeArc} ${sweep} ${p2.x} ${p2.y + offsetY} `;
+      }
+    });
+    return d + 'Z';
+  }
+
+  // Старый формат: массив точек [{x,y}, ...]
+  return outline.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y + offsetY}`).join(' ') + ' Z';
+}
+
+function drawBoard(offsetX = 0, offsetY = 0, title = '', mirrored = false) {
+  const b = PROJECT.board;
+  const parent = mirrored
+    ? el('g', { transform: `translate(${offsetX + b.width} ${offsetY}) scale(-1 1)` })
+    : el('g', { transform: `translate(${offsetX} ${offsetY})` });
+  if (Array.isArray(b.outline) && b.outline.length >= 2) {
+    const path = outlineToPath(b.outline, 0);
+    parent.appendChild(el('path', { class:'board-outline', d: path }));
+  } else {
+    parent.appendChild(rectEl('board-outline', 0, 0, b.width, b.height, b.cornerRadius || 3));
+  }
+  boardLayer.appendChild(parent);
+  if (title) boardLayer.appendChild(el('text', { class:'layer-title', x:offsetX, y:offsetY - 2 })).textContent = title;
+}
+
+function pointsAttr(points) {
+  return (points || []).map(p => `${Number(p.x || 0)},${Number(p.y || 0)}`).join(' ');
+}
+
+function drawBoardPrimitive(item) {
+  const type = String(item.type || 'line').toLowerCase();
+  let node;
+  if (type === 'line' || type === 'track') {
+    node = el('line', { class:'board-silk', x1:item.x1||0, y1:item.y1||0, x2:item.x2||0, y2:item.y2||0 });
+  } else if (type === 'arc') {
+    const cx = Number(item.cx || 0), cy = Number(item.cy || 0), r = Number(item.r || item.radius || 0);
+    const a1 = Number(item.a1 ?? item.start ?? 0), a2 = Number(item.a2 ?? item.end ?? 0);
+    const p1 = polarToPoint(cx, cy, r, a1);
+    const p2 = polarToPoint(cx, cy, r, a2);
+    let delta = Math.abs(a2 - a1);
+    if (delta > 360) delta %= 360;
+    const largeArc = delta > 180 ? 1 : 0;
+    const sweep = a2 >= a1 ? 1 : 0;
+    node = el('path', { class:'board-silk', d:`M ${p1.x} ${p1.y} A ${r} ${r} 0 ${largeArc} ${sweep} ${p2.x} ${p2.y}` });
+  } else if (type === 'polygon' || type === 'region') {
+    node = el('polygon', { class:'board-silk-fill', points: pointsAttr(item.points) });
+  } else if (type === 'text' || type === 'string') {
+    node = el('text', { class:'board-silk-text', x:item.x||0, y:item.y||0, transform:`rotate(${Number(item.rotation||0)} ${Number(item.x||0)} ${Number(item.y||0)})` });
+    node.textContent = String(item.text || item.value || '');
+    const size = Number(item.size || item.height || 1.0);
+    if (size > 0) node.style.fontSize = `${size}px`;
+  } else if (type === 'rect' || type === 'fill') {
+    node = rectEl('board-silk-fill', item.x||0, item.y||0, item.w||item.width||1, item.h||item.height||1, item.rx||0);
+    if (item.rotation) node.setAttribute('transform', `rotate(${Number(item.rotation||0)} ${Number(item.x||0)} ${Number(item.y||0)})`);
+  } else {
+    node = el('g');
+  }
+  const width = Number(item.width || item.strokeWidth || 0);
+  if (width > 0 && node.style) node.style.strokeWidth = Math.max(width, 0.9);
+  return node;
+}
+
+function drawBoardOverlay(layer, offsetX = 0, offsetY = 0, mirrored = false) {
+  const key = String(layer).toLowerCase();
+  const items = PROJECT.board?.overlays?.[key] || [];
+  if (!items.length) return;
+  const b = PROJECT.board;
+  const g = mirrored
+    ? el('g', { transform: `translate(${offsetX + b.width} ${offsetY}) scale(-1 1)` })
+    : el('g', { transform: `translate(${offsetX} ${offsetY})` });
+  items.forEach(item => g.appendChild(drawBoardPrimitive(item)));
+  boardLayer.appendChild(g);
+}
+
+
+function localFootprintBounds(c) {
+  const pads = Array.isArray(c.pads) ? c.pads : [];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  pads.forEach(p => {
+    const x = Number(p.x || 0), y = Number(p.y || 0);
+    const w = Math.max(Number(p.w || p.width || 0.6), 0.1);
+    const h = Math.max(Number(p.h || p.height || 0.6), 0.1);
+    minX = Math.min(minX, x - w/2); maxX = Math.max(maxX, x + w/2);
+    minY = Math.min(minY, y - h/2); maxY = Math.max(maxY, y + h/2);
+  });
+  if (!pads.length || !Number.isFinite(minX)) {
+    const fp = String(c.footprint || '').toUpperCase();
+    if (fp.includes('1206')) return { minX:-2.8, maxX:2.8, minY:-1.4, maxY:1.4 };
+    if (fp.includes('0805')) return { minX:-2.2, maxX:2.2, minY:-1.1, maxY:1.1 };
+    return { minX:-1.7, maxX:1.7, minY:-.9, maxY:.9 };
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function labelPosition(c) {
+  const b = localFootprintBounds(c);
+  const h = b.maxY - b.minY;
+  const rot = ((Number(c.rot || 0) % 360) + 360) % 360;
+  if ((rot > 45 && rot < 135) || (rot > 225 && rot < 315)) {
+    return { x: c.x + h/2 + 1.6, y: c.y };
+  }
+  return { x: c.x, y: c.y - h/2 - 1.25 };
+}
+
+function makeHitBox(c) {
+  const b = localFootprintBounds(c);
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const pad = Math.max(0.12, Math.min(0.35, Math.max(w, h) * 0.07));
+  return rectEl('hitbox', b.minX - pad, b.minY - pad, w + pad * 2, h + pad * 2, 0.08);
+}
+
+function sideOffsetForLayer(layer) {
+  return currentLayer === 'Both' && layer === 'Bottom'
+    ? { x: PROJECT.board.width + BOTH_GAP, y: 0 }
+    : { x: 0, y: 0 };
+}
+function componentOffsetX(c) { return sideOffsetForLayer(c.layer).x; }
+function componentOffsetY(c) { return sideOffsetForLayer(c.layer).y; }
+function visibleComponents() { return currentLayer === 'Both' ? PROJECT.components : PROJECT.components.filter(c => c.layer === currentLayer); }
+
+function isBottomMirrored(c) { return c.layer === 'Bottom'; }
+function displayX(c, x) { return componentOffsetX(c) + (isBottomMirrored(c) ? PROJECT.board.width - x : x); }
+function displayY(c, y) { return componentOffsetY(c) + y; }
+
+function padOnlyOffsetForLayer(layer) {
+  return sideOffsetForLayer(layer);
+}
+
+function drawThroughPadsOnlyFor(c, layer) {
+  if (!hasThroughHolePads(c)) return;
+  const off = padOnlyOffsetForLayer(layer);
+  const g = el('g', { class: 'component tht-only' });
+  if (layer === 'Bottom') {
+    g.setAttribute('transform', `translate(${off.x + PROJECT.board.width - c.x} ${off.y + c.y}) scale(-1 1) rotate(${c.rot})`);
+  } else {
+    g.setAttribute('transform', `translate(${off.x + c.x} ${off.y + c.y}) rotate(${c.rot})`);
+  }
+  g.appendChild(makeThroughHolePadsOnly(c));
+  componentsLayer.appendChild(g);
+}
+
+function drawComponentDesignator(c) {
+  const d = c.designator;
+  if (!d || d.visible === false || !String(d.text || c.ref || '').trim()) return;
+
+  const ox = componentOffsetX(c);
+  const oy = componentOffsetY(c);
+  const bottom = isBottomMirrored(c);
+  const x = ox + (bottom ? PROJECT.board.width - Number(d.x || 0) : Number(d.x || 0));
+  const y = oy + Number(d.y || 0);
+  // Altium Bottom designators normally have MirrorFlag set. The board view is
+  // already mirrored spatially, so glyphs must stay readable; only angle changes sign.
+  const rotation = bottom ? -Number(d.rotation || 0) : Number(d.rotation || 0);
+  const key = getGroupKey(c);
+  const node = el('text', {
+    class: `silk-text silk-designator component-designator ${isComponentDisabled(c) ? 'assembly-disabled' : ''} ${(!isComponentDisabled(c) && selectedKey === key) ? 'selected' : ''}`,
+    x, y,
+    'data-ref': c.ref,
+    'data-key': key,
+    transform: `rotate(${rotation} ${x} ${y})`
+  });
+  node.textContent = String(d.text || c.ref || '');
+  const size = Number(d.size || 1);
+  if (size > 0) node.style.fontSize = `${Math.max(size, 0.65)}px`;
+  if (d.strokeWidth) node.style.strokeWidth = Math.max(Number(d.strokeWidth), 0.03);
+  componentsLayer.appendChild(node);
+}
+
+function drawFullComponent(c) {
+    const key = getGroupKey(c);
+    const g = el('g', { class: `component ${isComponentDisabled(c) ? 'assembly-disabled' : ''} ${(!isComponentDisabled(c) && selectedKey === key) ? 'selected' : ''}` });
+    g.dataset.ref = c.ref;
+    g.dataset.key = key;
+    const ox = componentOffsetX(c);
+    const oy = componentOffsetY(c);
+
+    if (isBottomMirrored(c)) {
+      g.setAttribute('transform', `translate(${ox + PROJECT.board.width - c.x} ${oy + c.y}) scale(-1 1) rotate(${c.rot})`);
+    } else {
+      g.setAttribute('transform', `translate(${ox + c.x} ${oy + c.y}) rotate(${c.rot})`);
+    }
+
+    g.appendChild(makeHitBox(c));
+    g.appendChild(makeFootprint(c));
+    componentsLayer.appendChild(g);
+    drawComponentDesignator(c);
+}
+
+function drawComponents() {
+  clear(componentsLayer);
+
+  // Сквозные pads показываем на обоих слоях. Если компонент физически на Top,
+  // на Bottom будет отрисован только его THT-pad без silk/body/designator.
+  if (currentLayer === 'Top') {
+    PROJECT.components.filter(c => c.layer !== 'Top').forEach(c => drawThroughPadsOnlyFor(c, 'Top'));
+  } else if (currentLayer === 'Bottom') {
+    PROJECT.components.filter(c => c.layer !== 'Bottom').forEach(c => drawThroughPadsOnlyFor(c, 'Bottom'));
+  } else if (currentLayer === 'Both') {
+    PROJECT.components.filter(c => c.layer !== 'Top').forEach(c => drawThroughPadsOnlyFor(c, 'Top'));
+    PROJECT.components.filter(c => c.layer !== 'Bottom').forEach(c => drawThroughPadsOnlyFor(c, 'Bottom'));
+  }
+
+  visibleComponents().forEach(c => {
+    drawFullComponent(c);
+  });
+}
+
+function renderBoard() {
+  clear(boardLayer); clear(componentsLayer);
+  if (currentLayer === 'Both') {
+    drawBoard(0, 0, 'TOP', false);
+    drawBoardOverlay('Top', 0, 0, false);
+    drawBoard(PROJECT.board.width + BOTH_GAP, 0, 'BOT', true);
+    drawBoardOverlay('Bottom', PROJECT.board.width + BOTH_GAP, 0, true);
+  } else {
+    const mirrored = currentLayer === 'Bottom';
+    drawBoard(0, 0, currentLayer === 'Bottom' ? 'BOT' : 'TOP', mirrored);
+    drawBoardOverlay(currentLayer, 0, 0, mirrored);
+  }
+  drawComponents(); applyView();
+}
+
+function boardBounds() {
+  const w = currentLayer === 'Both'
+    ? PROJECT.board.width * 2 + BOTH_GAP
+    : PROJECT.board.width;
+  return { x:0, y:-4, width:w, height:PROJECT.board.height + 4 };
+}
+
+function fitView() {
+  const wrap = document.getElementById('canvasWrap');
+  const b = boardBounds();
+  const s = Math.min((wrap.clientWidth - 70) / b.width, (wrap.clientHeight - 70) / b.height);
+  view.scale = Math.max(2, Math.min(80, s));
+  view.x = (wrap.clientWidth - b.width * view.scale) / 2;
+  view.y = (wrap.clientHeight - b.height * view.scale) / 2 + 12;
+  applyView();
+}
+
+function zoomAt(clientX, clientY, factor) {
+  const rect = svg.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const bx = (sx - view.x) / view.scale;
+  const by = (sy - view.y) / view.scale;
+  const newScale = Math.max(2, Math.min(100, view.scale * factor));
+  view.x = sx - bx * newScale;
+  view.y = sy - by * newScale;
+  view.scale = newScale;
+  applyView();
+}
+
+function centerOnKey(key) {
+  const comps = visibleComponents().filter(x => getGroupKey(x) === key && !isComponentDisabled(x));
+  if (!comps.length) return;
+  const wrap = document.getElementById('canvasWrap');
+  const cx = comps.reduce((a,c)=>a+displayX(c, c.x),0)/comps.length;
+  const cy = comps.reduce((a,c)=>a+displayY(c, c.y),0)/comps.length;
+  view.scale = Math.max(view.scale, 22);
+  view.x = wrap.clientWidth / 2 - cx * view.scale;
+  view.y = wrap.clientHeight / 2 - cy * view.scale;
+  applyView();
+}
+
+const activePointers = new Map();
+let dragging = false;
+let gestureMoved = false;
+let multiPointerGesture = false;
+let pinchLastDistance = 0;
+let pinchLastMid = null;
+let lastTapTime = 0;
+let lastTapPoint = null;
+
+const POINTER_DRAG_THRESHOLD_PX = 5;
+
+function pointerDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function pointerMidpoint(a, b) {
+  return { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 };
+}
+
+function componentNodeFromTarget(target) {
+  if (!target || !target.closest) return null;
+  return target.closest('.component[data-key], .component-designator[data-key]');
+}
+
+function componentKeyFromTarget(target) {
+  const node = componentNodeFromTarget(target);
+  return node ? node.dataset.key : null;
+}
+
+function componentRefFromTarget(target) {
+  const node = componentNodeFromTarget(target);
+  return node ? node.dataset.ref : null;
+}
+
+function beginPinchIfNeeded() {
+  if (activePointers.size < 2) return;
+  const pts = [...activePointers.values()].slice(0, 2);
+  pinchLastDistance = Math.max(1, pointerDistance(pts[0], pts[1]));
+  pinchLastMid = pointerMidpoint(pts[0], pts[1]);
+}
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 0.88);
+}, { passive:false });
+
+svg.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+  // Remember the ORIGINAL hit target before pointer capture retargets later
+  // events to the SVG. This makes component selection identical on mouse,
+  // stylus and touch browsers.
+  activePointers.set(e.pointerId, {
+    x:e.clientX,
+    y:e.clientY,
+    startX:e.clientX,
+    startY:e.clientY,
+    componentKey: componentKeyFromTarget(e.target),
+    componentRef: componentRefFromTarget(e.target)
+  });
+
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+
+  if (activePointers.size === 1) {
+    gestureMoved = false;
+    multiPointerGesture = false;
+    pinchLastDistance = 0;
+    pinchLastMid = null;
+  } else if (activePointers.size === 2) {
+    multiPointerGesture = true;
+    gestureMoved = true;
+    beginPinchIfNeeded();
+  }
+
+  dragging = true;
+  svg.classList.add('dragging');
+});
+
+svg.addEventListener('pointermove', e => {
+  const state = activePointers.get(e.pointerId);
+  if (!state) return;
+
+  const prevX = state.x;
+  const prevY = state.y;
+  state.x = e.clientX;
+  state.y = e.clientY;
+
+  if (activePointers.size >= 2) {
+    const pts = [...activePointers.values()].slice(0, 2);
+    const dist = Math.max(1, pointerDistance(pts[0], pts[1]));
+    const mid = pointerMidpoint(pts[0], pts[1]);
+
+    if (pinchLastMid) {
+      view.x += mid.x - pinchLastMid.x;
+      view.y += mid.y - pinchLastMid.y;
+    }
+
+    if (pinchLastDistance > 0) {
+      const factor = Math.max(0.75, Math.min(1.33, dist / pinchLastDistance));
+      if (Math.abs(factor - 1) > 0.002) zoomAt(mid.x, mid.y, factor);
+      else applyView();
+    }
+
+    pinchLastDistance = dist;
+    pinchLastMid = mid;
+    multiPointerGesture = true;
+    gestureMoved = true;
+    return;
+  }
+
+  const totalMove = Math.hypot(e.clientX - state.startX, e.clientY - state.startY);
+  if (!gestureMoved && totalMove < POINTER_DRAG_THRESHOLD_PX) return;
+
+  gestureMoved = true;
+  view.x += e.clientX - prevX;
+  view.y += e.clientY - prevY;
+  applyView();
+});
+
+function finishPointer(e) {
+  const state = activePointers.get(e.pointerId);
+  if (!state) return;
+
+  const pointerCountBeforeRelease = activePointers.size;
+  const totalMove = Math.hypot(e.clientX - state.startX, e.clientY - state.startY);
+  const isTap = pointerCountBeforeRelease === 1 &&
+                !multiPointerGesture &&
+                !gestureMoved &&
+                totalMove < POINTER_DRAG_THRESHOLD_PX;
+
+  activePointers.delete(e.pointerId);
+  try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+
+  if (activePointers.size >= 2) {
+    beginPinchIfNeeded();
+  } else if (activePointers.size === 1) {
+    // A finger remains after pinch: do not reinterpret it as a tap.
+    pinchLastDistance = 0;
+    pinchLastMid = null;
+    multiPointerGesture = true;
+    gestureMoved = true;
+  } else {
+    dragging = false;
+    svg.classList.remove('dragging');
+
+    if (isTap) {
+      if (state.componentRef && typeof handleBoardComponentTap === 'function') {
+        handleBoardComponentTap(state.componentRef, state.componentKey);
+      } else if (state.componentKey) {
+        selectKey(state.componentKey);
+      } else {
+        clearSelection();
+      }
+
+      // Unified double-tap/double-click zoom based on pointerup. Keeping this
+      // here avoids relying on browser-specific synthesized click behavior.
+      const now = Date.now();
+      const point = {x:e.clientX, y:e.clientY};
+      const closeEnough = lastTapPoint &&
+        Math.hypot(point.x-lastTapPoint.x, point.y-lastTapPoint.y) < 28;
+      if (now - lastTapTime < 320 && closeEnough) {
+        zoomAt(point.x, point.y, 1.8);
+        lastTapTime = 0;
+        lastTapPoint = null;
+      } else {
+        lastTapTime = now;
+        lastTapPoint = point;
+      }
+    }
+
+    gestureMoved = false;
+    multiPointerGesture = false;
+    pinchLastDistance = 0;
+    pinchLastMid = null;
+  }
+}
+
+svg.addEventListener('pointerup', finishPointer);
+svg.addEventListener('pointercancel', e => {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 0) {
+    dragging = false;
+    gestureMoved = false;
+    multiPointerGesture = false;
+    pinchLastDistance = 0;
+    pinchLastMid = null;
+    svg.classList.remove('dragging');
+  }
+});
+
+// Native click/dblclick are deliberately not used for selection. Pointer
+// events above are the single source of truth for mouse + touch + pen.
+let resizeFitTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeFitTimer);
+  resizeFitTimer = setTimeout(() => {
+    if (typeof isMobileLayout === 'function' && isMobileLayout() &&
+        document.body.classList.contains('mobile-view-bom')) return;
+    fitView();
+  }, 100);
+});
+
+/* PCB Assembly Viewer production runtime v1.1.9.
+   Developer import/export code is intentionally not included. */
+const list = document.getElementById('componentList');
+const search = document.getElementById('search');
+const stats = document.getElementById('stats');
+const progressKey = 'pcb-assembly-viewer-progress-v100-svg';
+
+function getSafeStorage() {
+  const candidates = [];
+  try { candidates.push(window.localStorage); } catch (_) {}
+  try { candidates.push(window.sessionStorage); } catch (_) {}
+
+  for (const candidate of candidates) {
+    try {
+      const probe = '__pcb_av_storage_probe__';
+      candidate.setItem(probe, '1');
+      candidate.removeItem(probe);
+      return candidate;
+    } catch (_) {}
+  }
+  return null;
+}
+
+const progressStorage = getSafeStorage();
+
+function loadProgress() {
+  if (!progressStorage) return {};
+  try {
+    const parsed = JSON.parse(progressStorage.getItem(progressKey) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+let progress = loadProgress();
+
+function saveProgress() {
+  if (!progressStorage) return;
+  try { progressStorage.setItem(progressKey, JSON.stringify(progress)); }
+  catch (_) {}
+}
+
+
+function safeFileStem(s) {
+  return String(s || 'assembly')
+    .replace(/[^a-z0-9а-яё_-]+/gi, '_')
+    .replace(/^_+|_+$/g, '') || 'assembly';
+}
+
+function downloadTextFile(filename, text) {
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function exportProgressTxt() {
+  const clean = {};
+  PROJECT.components.forEach(c => {
+    if (isComponentDisabled(c)) return;
+    const p = progress[c.ref];
+    if (!p || (!p.picked && !p.placed)) return;
+    clean[c.ref] = {
+      picked: Boolean(p.picked),
+      placed: Boolean(p.placed)
+    };
+  });
+
+  const payload = {
+    schema: 'pcb-assembly-progress-v1',
+    project: String(PROJECT.name || ''),
+    rev: String(PROJECT.rev || ''),
+    savedAt: new Date().toISOString(),
+    progress: clean
+  };
+
+  downloadTextFile(
+    `${safeFileStem(PROJECT.name)}_progress.txt`,
+    JSON.stringify(payload, null, 2)
+  );
+}
+
+function normalizeImportedProgress(raw) {
+  const source = raw && raw.schema === 'pcb-assembly-progress-v1'
+    ? raw.progress
+    : raw;
+
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new Error('В файле нет корректного объекта progress.');
+  }
+
+  const known = new Set(PROJECT.components.map(c => String(c.ref)));
+  const next = {};
+  let count = 0;
+
+  Object.entries(source).forEach(([ref, state]) => {
+    if (!known.has(String(ref)) || !state || typeof state !== 'object') return;
+    const c = findComponentByRef(ref);
+    if (!c || isComponentDisabled(c)) return;
+
+    const picked = Boolean(state.picked);
+    const placed = Boolean(state.placed);
+    if (!picked && !placed) return;
+
+    next[String(ref)] = { picked, placed };
+    count++;
+  });
+
+  return { progress: next, count };
+}
+
+async function importProgressTxt(file) {
+  const text = await file.text();
+  let raw;
+  try {
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch (_) {
+    throw new Error('TXT должен содержать JSON прогресса, созданный кнопкой SAVE.');
+  }
+
+  if (raw && raw.schema === 'pcb-assembly-progress-v1') {
+    const projectMismatch = raw.project && String(raw.project) !== String(PROJECT.name || '');
+    const revMismatch = raw.rev && String(raw.rev) !== String(PROJECT.rev || '');
+    if ((projectMismatch || revMismatch) &&
+        !confirm(`Файл прогресса создан для другого проекта/ревизии:\n${raw.project || '?'} / ${raw.rev || '?'}\n\nИмпортировать всё равно?`)) {
+      return;
+    }
+  }
+
+  const normalized = normalizeImportedProgress(raw);
+  progress = normalized.progress;
+  saveProgress();
+  selectedKey = null;
+  renderBoard();
+  renderList();
+
+  alert(`Прогресс загружен. Позиций с сохранённым состоянием: ${normalized.count}.`);
+}
+
+function initProgressIo() {
+  const saveBtn = document.getElementById('saveProgressBtn');
+  const loadBtn = document.getElementById('loadProgressBtn');
+  const input = document.getElementById('progressFile');
+
+  if (saveBtn) saveBtn.addEventListener('click', exportProgressTxt);
+  if (loadBtn && input) loadBtn.addEventListener('click', () => {
+    input.value = '';
+    input.click();
+  });
+  if (input) input.addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try { await importProgressTxt(file); }
+    catch (err) { alert('LOAD progress error: ' + (err?.message || err)); }
+  });
+}
+
+
+function isMobileLayout() {
+  return window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+}
+
+let mobileView = 'bom';
+
+
+const uiSettingsKey = `pcb-assembly-viewer-ui-v1:production:${String(PROJECT.name || 'project')}`;
+
+function loadUiSettings() {
+  if (!progressStorage) return { showHidden:false };
+  try {
+    const parsed = JSON.parse(progressStorage.getItem(uiSettingsKey) || '{}');
+    return { showHidden: Boolean(parsed && parsed.showHidden) };
+  } catch (_) {
+    return { showHidden:false };
+  }
+}
+
+let showHiddenInBom = loadUiSettings().showHidden;
+
+function saveUiSettings() {
+  if (!progressStorage) return;
+  try {
+    progressStorage.setItem(uiSettingsKey, JSON.stringify({ showHidden:showHiddenInBom }));
+  } catch (_) {}
+}
+
+function setShowHiddenInBom(value) {
+  showHiddenInBom = Boolean(value);
+  const toggle = document.getElementById('showHiddenToggle');
+  if (toggle) toggle.checked = showHiddenInBom;
+  saveUiSettings();
+  selectedKey = null;
+  renderBoard();
+  renderList();
+}
+
+function openSettings() {
+  const modal = document.getElementById('settingsModal');
+  const toggle = document.getElementById('showHiddenToggle');
+  if (!modal) return;
+  if (toggle) toggle.checked = showHiddenInBom;
+  modal.hidden = false;
+  document.body.classList.add('settings-open');
+  if (toggle) requestAnimationFrame(() => toggle.focus());
+}
+
+function closeSettings() {
+  const modal = document.getElementById('settingsModal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove('settings-open');
+  const btn = document.getElementById('settingsBtn');
+  if (btn) btn.focus();
+}
+
+function initSettingsUi() {
+  const modal = document.getElementById('settingsModal');
+  const openBtn = document.getElementById('settingsBtn');
+  const closeBtn = document.getElementById('settingsCloseBtn');
+  const toggle = document.getElementById('showHiddenToggle');
+
+  if (toggle) {
+    toggle.checked = showHiddenInBom;
+    toggle.addEventListener('change', () => setShowHiddenInBom(toggle.checked));
+  }
+  if (openBtn) openBtn.addEventListener('click', openSettings);
+  if (closeBtn) closeBtn.addEventListener('click', closeSettings);
+  if (modal) {
+    modal.addEventListener('click', e => {
+      if (e.target === modal) closeSettings();
+    });
+  }
+}
+
+
+function setMobileView(view, options = {}) {
+  mobileView = view === 'pcb' ? 'pcb' : 'bom';
+  const mobile = isMobileLayout();
+
+  document.body.classList.toggle('mobile-view-bom', mobile && mobileView === 'bom');
+  document.body.classList.toggle('mobile-view-pcb', mobile && mobileView === 'pcb');
+
+  updateMobilePcbInfo();
+
+  document.querySelectorAll('[data-mobile-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mobileView === mobileView);
+    btn.setAttribute('aria-pressed', btn.dataset.mobileView === mobileView ? 'true' : 'false');
+  });
+
+  if (!mobile) return;
+
+  if (mobileView === 'pcb') {
+    requestAnimationFrame(() => {
+      renderBoard();
+      if (options.centerSelected && selectedKey) centerOnKey(selectedKey);
+      else if (options.fit !== false) fitView();
+    });
+  } else if (selectedKey) {
+    scrollSelectedRowIntoView();
+  }
+}
+
+function initMobileUi() {
+  document.querySelectorAll('[data-mobile-view]').forEach(btn => {
+    btn.addEventListener('click', () => setMobileView(btn.dataset.mobileView));
+  });
+
+  const mq = window.matchMedia ? window.matchMedia('(max-width: 820px)') : null;
+  const sync = () => {
+    if (mq && mq.matches) setMobileView(mobileView, { fit: mobileView === 'pcb' });
+    else {
+      document.body.classList.remove('mobile-view-bom', 'mobile-view-pcb');
+      requestAnimationFrame(fitView);
+    }
+  };
+
+  if (mq) {
+    if (mq.addEventListener) mq.addEventListener('change', sync);
+    else if (mq.addListener) mq.addListener(sync);
+  }
+  sync();
+}
+
+
+function selectedMobileGroup() {
+  if (!selectedKey) return null;
+  return groupVisibleComponents().find(g => g.key === selectedKey) || null;
+}
+
+function updateMobilePcbInfo() {
+  const box = document.getElementById('mobilePcbInfo');
+  const valueEl = document.getElementById('mobilePcbInfoValue');
+  const pickedEl = document.getElementById('mobilePickedCheck');
+  const placedEl = document.getElementById('mobilePlacedCheck');
+  if (!box || !valueEl || !pickedEl || !placedEl) return;
+
+  const group = selectedMobileGroup();
+  const active = group ? group.components.filter(c => !isComponentDisabled(c)) : [];
+
+  if (!group || !active.length) {
+    box.classList.remove('has-selection');
+    valueEl.textContent = '';
+    pickedEl.checked = false;
+    pickedEl.indeterminate = false;
+    placedEl.checked = false;
+    placedEl.indeterminate = false;
+    pickedEl.disabled = true;
+    placedEl.disabled = true;
+    return;
+  }
+
+  valueEl.textContent = repairMojibake(group.value || '');
+
+  const picked = groupState(group, 'picked');
+  const placed = groupState(group, 'placed');
+
+  pickedEl.checked = picked.checked;
+  pickedEl.indeterminate = picked.indeterminate;
+  placedEl.checked = placed.checked;
+  placedEl.indeterminate = placed.indeterminate;
+  pickedEl.disabled = false;
+  placedEl.disabled = false;
+
+  box.classList.add('has-selection');
+}
+
+function initMobileProgressCard() {
+  const pickedEl = document.getElementById('mobilePickedCheck');
+  const placedEl = document.getElementById('mobilePlacedCheck');
+  if (!pickedEl || !placedEl) return;
+
+  pickedEl.addEventListener('change', e => {
+    e.stopPropagation();
+    const group = selectedMobileGroup();
+    if (!group) return;
+    setGroupProgress(group, 'picked', pickedEl.checked);
+    renderList();
+    renderBoard();
+    updateMobilePcbInfo();
+  });
+
+  placedEl.addEventListener('change', e => {
+    e.stopPropagation();
+    const group = selectedMobileGroup();
+    if (!group) return;
+    setGroupProgress(group, 'placed', placedEl.checked);
+    renderList();
+    renderBoard();
+    updateMobilePcbInfo();
+  });
+}
+
+function decodeWin1251Mojibake(str) {
+  // Altium/DelphiScript иногда сохраняет русские строки как байты Windows-1251,
+  // которые браузер читает как Latin-1/ANSI: "êÎì" вместо "кОм".
+  // Пытаемся восстановить такие строки на стороне Viewer.
+  const s = String(str ?? '');
+  if (!/[\u00C0-\u00FF]/.test(s)) return s;
+  try {
+    const bytes = new Uint8Array([...s].map(ch => {
+      const c = ch.charCodeAt(0);
+      return c <= 255 ? c : 63;
+    }));
+    const decoded = new TextDecoder('windows-1251').decode(bytes);
+    const score = (decoded.match(/[А-Яа-яЁё]/g) || []).length;
+    if (score > 0) return decoded;
+  } catch (e) {}
+  return s;
+}
+
+function parseResistorFromMpn(s) {
+  const text = String(s ?? '');
+  const m = text.match(/\b(RC\d{4})([FGJK])R?-07([0-9RKM]+)L?\b/i);
+  if (!m) return '';
+  const tolMap = { F:'±1%', G:'±2%', J:'±5%', K:'±10%' };
+  const code = m[3].toUpperCase();
+  let value = '';
+  if (code.includes('R')) value = code.replace('R', ',') + ' Ом';
+  else if (code.endsWith('K')) value = code.slice(0, -1).replace('.', ',') + ' кОм';
+  else if (code.endsWith('M')) value = code.slice(0, -1).replace('.', ',') + ' МОм';
+  else if (/^\d{3}$/.test(code)) {
+    const n = Number(code[0] + code[1]) * Math.pow(10, Number(code[2]));
+    value = n >= 1_000_000 ? (n/1_000_000).toString().replace('.', ',') + ' МОм' :
+            n >= 1_000 ? (n/1_000).toString().replace('.', ',') + ' кОм' : n + ' Ом';
+  }
+  return value ? `${value} ${tolMap[m[2].toUpperCase()] || ''}`.trim() : '';
+}
+
+function parseCapFromMpn(s) {
+  const text = String(s ?? '');
+  const m = text.match(/\b(?:CC|CL|CGA|GRM|C_)?\d{4}.*?(\d{3})\b/i);
+  if (!m) return '';
+  const code = m[1];
+  const pf = Number(code[0] + code[1]) * Math.pow(10, Number(code[2]));
+  if (!Number.isFinite(pf) || pf <= 0) return '';
+  if (pf >= 1_000_000) return (pf/1_000_000).toString().replace('.', ',') + ' мкФ';
+  if (pf >= 1_000) return (pf/1_000).toString().replace('.', ',') + ' нФ';
+  return pf + ' пФ';
+}
+
+function repairMojibake(s) {
+  let out = decodeWin1251Mojibake(String(s ?? ''));
+  out = out
+    .replace(/êÎì/g, 'кОм')
+    .replace(/ÊÎì/g, 'кОм')
+    .replace(/Îì/g, 'Ом')
+    .replace(/ìêÔ/g, 'мкФ')
+    .replace(/íÔ/g, 'нФ')
+    .replace(/ïÔ/g, 'пФ')
+    .replace(/Â/g, 'В')
+    .replace(/µF/g, 'мкФ')
+    .replace(/uF/g, 'мкФ')
+    .replace(/kOhm/gi, 'кОм')
+    .replace(/kOm/gi, 'кОм')
+    .replace(/Ohm/gi, 'Ом')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Не вставляем искусственные ???. Если старый JSON уже сохранил вопросительные знаки,
+  // восстановить их во Viewer нельзя — нужно переэкспортировать новым Unicode-safe exporter.
+  const broken = /�|\?\?/.test(out);
+  const r = parseResistorFromMpn(out);
+  if (r && (!/[Оо]м|кОм|МОм/.test(out) || broken)) {
+    return `${r} (${out})`;
+  }
+  const c = parseCapFromMpn(out);
+  if (c && broken) return `${c} (${out})`;
+  return out;
+}
+
+function componentGroupKey(c) {
+  return [repairMojibake(c.value).trim(), repairMojibake(c.footprint).trim()].join('|');
+}
+
+
+function findComponentByRef(ref) {
+  return PROJECT.components.find(c => String(c.ref) === String(ref)) || null;
+}
+
+function selectKeyFromBoard(key) {
+  const group = groupVisibleComponents().find(g => g.key === key);
+  if (!group || group.components.every(isComponentDisabled)) return;
+
+  // PCB click/tap only highlights. It must not change pan/zoom or center the board.
+  if (selectedKey === key) return;
+  selectedKey = key;
+  renderBoard();
+  renderList();
+  updateMobilePcbInfo();
+}
+
+function handleBoardComponentTap(ref, key) {
+  const c = findComponentByRef(ref);
+  if (!c || isComponentDisabled(c)) return;
+  selectKeyFromBoard(key || getGroupKey(c));
+}
+
+function groupComponentSet(components, keyPrefix = '', hiddenGroup = false) {
+  const map = new Map();
+  for (const c of components) {
+    const baseKey = getGroupKey(c);
+    const mapKey = `${keyPrefix}${baseKey}`;
+    if (!map.has(mapKey)) {
+      map.set(mapKey, {
+        key: mapKey,
+        refs: [],
+        components: [],
+        value: c.value,
+        footprint: c.footprint,
+        layer: c.layer,
+        hiddenGroup
+      });
+    }
+    const g = map.get(mapKey);
+    g.refs.push(c.ref);
+    g.components.push(c);
+  }
+  const groups = [...map.values()];
+  groups.forEach(g => g.refs.sort(naturalCompare));
+  return groups;
+}
+
+function groupVisibleComponents() {
+  const all = visibleComponents();
+  const active = all.filter(c => !isComponentDisabled(c));
+  let groups = groupComponentSet(active);
+
+  if (showHiddenInBom) {
+    const hidden = all.filter(isComponentDisabled);
+    groups = groups.concat(groupComponentSet(hidden, '__hidden__|', true));
+  }
+
+  return groups.sort((a,b) => naturalCompare(a.refs[0], b.refs[0]));
+}
+
+function naturalCompare(a,b) { return String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:'base'}); }
+
+function filteredGroups() {
+  const q = search.value.trim().toLowerCase();
+  let groups = groupVisibleComponents();
+  if (q) groups = groups.filter(g => `${g.refs.join(' ')} ${g.value} ${g.footprint} ${g.layer}`.toLowerCase().includes(q));
+  return groups;
+}
+
+function renderStats() {
+  const all = visibleComponents();
+  const comps = all.filter(c => !isComponentDisabled(c));
+  const picked = comps.filter(c => progress[c.ref]?.picked).length;
+  const placed = comps.filter(c => progress[c.ref]?.placed).length;
+  stats.innerHTML = `
+    <div class="stat">Всего<strong>${comps.length}<\/strong><\/div>
+    <div class="stat">Набрано<strong>${picked}/${comps.length}<\/strong><\/div>
+    <div class="stat">Установлено<strong>${placed}/${comps.length}<\/strong><\/div>
+  `;
+}
+
+function groupState(group, key) {
+  const active = group.components.filter(c => !isComponentDisabled(c));
+  const count = active.filter(c => progress[c.ref]?.[key]).length;
+  return { count, checked: active.length > 0 && count === active.length, indeterminate: count > 0 && count < active.length };
+}
+
+function setGroupProgress(group, key, value) {
+  group.components
+    .filter(c => !isComponentDisabled(c))
+    .forEach(c => progress[c.ref] = { ...(progress[c.ref]||{}), [key]: value });
+  saveProgress();
+}
+
+function renderRefsHtml(group) {
+  return escapeHtml(group.refs.slice().sort(naturalCompare).join(', '));
+}
+
+function renderList() {
+  list.innerHTML = '';
+  renderStats();
+
+  filteredGroups().forEach(g => {
+    const row = document.createElement('div');
+    const allDisabled = Boolean(g.hiddenGroup) || (g.components.length > 0 && g.components.every(isComponentDisabled));
+    row.className = `row ${allDisabled ? 'assembly-disabled' : ''} ${selectedKey === g.key ? 'selected active' : ''}`;
+    row.dataset.key = g.key;
+
+    const picked = groupState(g, 'picked');
+    const placed = groupState(g, 'placed');
+    const refsText = g.refs.join(', ');
+    const valueText = repairMojibake(g.value);
+    const footprintText = repairMojibake(g.footprint);
+
+    row.innerHTML = `
+      <input type="checkbox" class="picked" ${picked.checked ? 'checked' : ''} ${allDisabled ? 'disabled' : ''} title="Набран">
+      <input type="checkbox" class="placed" ${placed.checked ? 'checked' : ''} ${allDisabled ? 'disabled' : ''} title="Установлен">
+      <span class="refs" title="${escapeHtml(refsText)}">${renderRefsHtml(g)}<\/span>
+      <span class="value" title="${escapeHtml(valueText)}">${escapeHtml(valueText)}<\/span>
+      <span class="footprint" title="${escapeHtml(footprintText)}">${escapeHtml(footprintText)}<\/span>
+      <span class="qty">${g.components.length}<\/span>
+    `;
+
+    row.querySelector('.picked').indeterminate = picked.indeterminate;
+    row.querySelector('.placed').indeterminate = placed.indeterminate;
+
+    row.querySelector('.picked').addEventListener('click', e => {
+      e.stopPropagation();
+      if (allDisabled) return;
+      setGroupProgress(g, 'picked', e.target.checked);
+      renderList();
+    });
+    row.querySelector('.placed').addEventListener('click', e => {
+      e.stopPropagation();
+      if (allDisabled) return;
+      setGroupProgress(g, 'placed', e.target.checked);
+      renderList();
+    });
+
+    row.addEventListener('mouseenter', () => {
+      if (!allDisabled) setHover(g.key, true);
+    });
+    row.addEventListener('mouseleave', () => {
+      if (!allDisabled) setHover(g.key, false);
+    });
+    row.addEventListener('click', () => {
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && String(sel).trim()) return;
+      if (allDisabled) return;
+      selectKey(g.key);
+    });
+    row.addEventListener('dblclick', () => {
+      if (allDisabled) return;
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && String(sel).trim()) return;
+      centerOnKey(g.key);
+    });
+
+    list.appendChild(row);
+  });
+
+  updateMobilePcbInfo();
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>\"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+}
+
+function setHover(key, on) {
+  document.querySelectorAll(`.component[data-key="${CSS.escape(key)}"]:not(.assembly-disabled)`).forEach(el => el.classList.toggle('hover', on));
+  document.querySelectorAll(`.component-designator[data-key="${CSS.escape(key)}"]:not(.assembly-disabled)`).forEach(el => el.classList.toggle('hover', on));
+  const row = document.querySelector(`.row[data-key="${CSS.escape(key)}"]`);
+  if (row) row.classList.toggle('selected', on || selectedKey === key);
+}
+
+function scrollSelectedRowIntoView() {
+  if (!selectedKey) return;
+  requestAnimationFrame(() => {
+    const row = document.querySelector(`.row[data-key="${CSS.escape(selectedKey)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+  });
+}
+
+function selectKey(key) {
+  const group = groupVisibleComponents().find(g => g.key === key);
+  if (!group || group.components.every(isComponentDisabled)) return;
+
+  // Selection is persistent. Re-clicking the same row/component must not
+  // toggle it off: this also allows normal browser text selection without
+  // the row being destroyed by renderList().
+  if (selectedKey === key) {
+    if (isMobileLayout()) setMobileView('pcb', { fit:false, centerSelected:true });
+    return;
+  }
+  selectedKey = key;
+  renderBoard(); renderList();
+
+  if (isMobileLayout()) {
+    setMobileView('pcb', { fit:false, centerSelected:true });
+  } else {
+    centerOnKey(selectedKey);
+    scrollSelectedRowIntoView();
+  }
+}
+
+function clearSelection() {
+  if (!selectedKey) return;
+  selectedKey = null;
+  renderBoard(); renderList();
+}
+
+function setLayer(layer) {
+  currentLayer = layer;
+  selectedKey = null;
+  document.querySelectorAll('[data-layer]').forEach(b => b.classList.toggle('active', b.dataset.layer === layer));
+  renderBoard(); renderList(); fitView();
+}
+
+document.getElementById('projectName').textContent = PROJECT.name;
+document.getElementById('projectName').title = PROJECT.name;
+document.getElementById('rev').textContent = `Rev: ${PROJECT.rev}`;
+document.getElementById('rev').title = `Rev: ${PROJECT.rev}`;
+document.querySelectorAll('[data-layer]').forEach(btn => btn.addEventListener('click', () => setLayer(btn.dataset.layer)));
+document.getElementById('fitBtn').addEventListener('click', fitView);
+
+initMobileProgressCard();
+initProgressIo();
+initSettingsUi();
+search.addEventListener('input', renderList);
+
+window.addEventListener('keydown', e => {
+  if (e.target === search) return;
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('settingsModal');
+    if (modal && !modal.hidden) { closeSettings(); return; }
+    clearSelection(); return;
+  }
+  if (e.key.toLowerCase() === 't') setLayer('Top');
+  if (e.key.toLowerCase() === 'b') setLayer('Bottom');
+  if (e.key.toLowerCase() === 'a') setLayer('Both');
+  if (e.key.toLowerCase() === 'f') fitView();
+if (e.key === ' ' && selectedKey) {
+    e.preventDefault();
+    const group = groupVisibleComponents().find(g => g.key === selectedKey);
+    if (!group) return;
+    const placed = groupState(group, 'placed');
+    setGroupProgress(group, 'placed', !placed.checked);
+    renderList(); renderBoard();
+  }
+});
+// Назначаем groupKey для встроенного production-проекта.
+PROJECT.components.forEach(c => { c.groupKey = componentGroupKey(c); });
+renderBoard(); renderList(); fitView(); initMobileUi();
+</script>
 </body>
 </html>
